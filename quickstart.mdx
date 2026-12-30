@@ -7,9 +7,17 @@ description: "From a test key to a finished song in about two minutes, in the sa
 Start with a **test key** (`lyr_test_...`). It runs every step in the sandbox with sample files: nothing is sung and nothing is billed. Swap in your live key when your integration works. Nothing else changes.
 </Note>
 
+**What the examples need:**
+
+- **cURL:** a shell such as bash or zsh, and [jq](https://jqlang.org) to read values out of each answer.
+- **Python:** Python 3 with `requests` (`pip install requests`).
+- **JavaScript:** Node 18 or later, run as an ES module (save the code in a `.mjs` file, or set `"type": "module"` in your `package.json`), so that `import` and top-level `await` work.
+
+Each step uses values from the step before, so run them in one session (one shell, or one script).
+
 ## 1. Get your key
 
-Once we have approved your company, sign in to [lyrical studio](https://lyricalglobal.com/studio/account/api) with the address we approved, open **Account**, then **API**, and make a test key. It is shown once: keep it on your servers.
+Once we have approved your company, sign in to the [lyrical console](https://lyricalglobal.com/console) with the address we approved, open **Keys**, and make a test key. It is shown once: keep it on your servers. Live keys are issued by our team.
 
 ```bash
 export LYRICAL_KEY="lyr_test_..."
@@ -42,14 +50,16 @@ console.log(await (await fetch(`${BASE}/languages`, { headers })).json())
 
 ## 3. Upload a recording
 
-Ask for an upload link with the file's name and size, then send the file to it.
+Ask for an upload link with the file's name and size in bytes, then send the file to it.
 
 <CodeGroup>
 ```bash cURL
-curl -X POST https://lyricalglobal.com/api/v1/uploads \
+UPLOAD=$(curl -s -X POST https://lyricalglobal.com/api/v1/uploads \
   -H "Authorization: Bearer $LYRICAL_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"filename": "master.flac", "bytes": 48213004}'
+  -d '{"filename": "master.flac", "bytes": '"$(wc -c < master.flac)"'}')
+UPLOAD_URL=$(echo "$UPLOAD" | jq -r .upload_url)
+UPLOAD_ID=$(echo "$UPLOAD" | jq -r .id)
 
 curl -X PUT "$UPLOAD_URL" -H "Content-Type: audio/flac" --data-binary @master.flac
 ```
@@ -83,16 +93,18 @@ Send an `Idempotency-Key` so a retry never makes a second song.
 
 <CodeGroup>
 ```bash cURL
-curl -X POST https://lyricalglobal.com/api/v1/jobs \
+JOB_ID=$(curl -s -X POST https://lyricalglobal.com/api/v1/jobs \
   -H "Authorization: Bearer $LYRICAL_KEY" \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: order-1001-es" \
-  -d '{"upload_id": "'"$UPLOAD_ID"'", "title": "Better Today", "artist": "Elle", "target_language": "es"}'
+  -d '{"upload_id": "'"$UPLOAD_ID"'", "title": "Better Today", "artist": "Coffey Anderson", "target_language": "es"}' \
+  | jq -r .id)
+echo "$JOB_ID"
 ```
 
 ```python Python
 job = requests.post(f"{BASE}/jobs", headers={**HEADERS, "Idempotency-Key": "order-1001-es"}, json={
-    "upload_id": upload_id, "title": "Better Today", "artist": "Elle", "target_language": "es",
+    "upload_id": upload_id, "title": "Better Today", "artist": "Coffey Anderson", "target_language": "es",
 }).json()
 print(job["id"], job["status"])
 ```
@@ -101,7 +113,7 @@ print(job["id"], job["status"])
 const job = await (await fetch(`${BASE}/jobs`, {
   method: 'POST',
   headers: { ...headers, 'Content-Type': 'application/json', 'Idempotency-Key': 'order-1001-es' },
-  body: JSON.stringify({ upload_id: uploadId, title: 'Better Today', artist: 'Elle', target_language: 'es' }),
+  body: JSON.stringify({ upload_id: uploadId, title: 'Better Today', artist: 'Coffey Anderson', target_language: 'es' }),
 })).json()
 console.log(job.id, job.status)
 ```
@@ -113,7 +125,12 @@ In production, take the `job.delivered` [webhook](/webhooks). To try it now, rea
 
 <CodeGroup>
 ```bash cURL
-curl https://lyricalglobal.com/api/v1/jobs/$JOB_ID -H "Authorization: Bearer $LYRICAL_KEY"
+while :; do
+  STATUS=$(curl -s https://lyricalglobal.com/api/v1/jobs/$JOB_ID -H "Authorization: Bearer $LYRICAL_KEY" | jq -r .status)
+  echo "$STATUS"
+  case "$STATUS" in delivered|failed|refused|awaiting_lyrics|on_hold) break ;; esac
+  sleep 20
+done
 ```
 
 ```python Python
@@ -139,9 +156,15 @@ console.log(current.status)
 
 ## 6. Download the files
 
-A delivered job lists its files. Each link saves under its `filename` and lasts 24 hours. A file link needs no API key.
+A delivered job lists its files. Each link saves under its `filename` and lasts 24 hours. A file link needs no API key. Keep your own copy: we keep the files for at least 30 days after delivery and may delete them after that.
 
 <CodeGroup>
+```bash cURL
+curl -s https://lyricalglobal.com/api/v1/jobs/$JOB_ID -H "Authorization: Bearer $LYRICAL_KEY" \
+  | jq -r '.files[] | "\(.url)\t\(.filename)"' \
+  | while IFS=$'\t' read -r url name; do curl -s -o "$name" "$url"; done
+```
+
 ```python Python
 for f in job["files"]:
     with open(f["filename"], "wb") as out:
@@ -157,4 +180,4 @@ for (const f of current.files) {
 ```
 </CodeGroup>
 
-<Tip>Next: send `review_lyrics: true` to [check the words](/guides/review-lyrics) before a song is made, and point your [webhook](/webhooks) at your servers.</Tip>
+<Tip>Next: send `review_lyrics: true` to [check the words](/guides/review-lyrics) before a song is made, point your [webhook](/webhooks) at your servers, and list all your songs with `GET /jobs` ([Follow a song](/guides/follow-a-song)).</Tip>

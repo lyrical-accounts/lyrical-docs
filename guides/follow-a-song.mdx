@@ -14,15 +14,44 @@ curl https://lyricalglobal.com/api/v1/jobs/$JOB_ID -H "Authorization: Bearer $LY
 | `queued` | Waiting to start | Wait |
 | `reading` | We are splitting the recording and hearing the words | Wait |
 | `awaiting_lyrics` | Only with `review_lyrics: true`: the lyrics are ready to check | [Review them](/guides/review-lyrics) |
-| `making` | Writing, singing and finishing. `stage` names the step: `listening`, `writing`, `singing` or `finishing` | Wait |
-| `on_hold` | Held: `hold` says why | `id_check`: send `hold.verify_url` to the artist ([ID check](/guides/id-check)). `review`: wait |
+| `making` | Writing, singing and finishing. `stage` names the step: `listening`, `writing`, `singing`, `mixing` or `finishing` | Wait |
+| `on_hold` | Held: `hold` says why. `id_check`: the recording matches a released one, and the artist confirms it is theirs. `review`: our team is checking | `id_check`: send `hold.verify_url` to the artist ([ID check](/guides/id-check)). `review`: wait |
 | `delivered` | Done. `files` lists the downloads | [Download](/guides/download) |
 | `failed` | We could not make it. Not billed | Send it again, or contact us |
 | `refused` | The recording cannot be used. Not billed | Read `error` |
 
 `delivered`, `failed` and `refused` are final. A song usually takes about 15 minutes after its lyrics are confirmed, longer for a long song or a busy queue: do not time a job out on your side.
 
+New stages may be added. Treat a `stage` you do not know as `making`, and do not fail on it.
+
 `version` is `null` until the song is delivered, then `0`. It goes up by one each time [changed lines](/guides/change-lines) are kept.
+
+## All your songs
+
+`GET /jobs` lists your songs, newest first, a page at a time. Each is shown as `GET /jobs/{id}` shows it: its `hold`, and its `files` once delivered.
+
+```bash
+curl "https://lyricalglobal.com/api/v1/jobs?limit=50&status=delivered" -H "Authorization: Bearer $LYRICAL_KEY"
+```
+
+| Query | What |
+|---|---|
+| `limit` | 1 to 100, default 20 |
+| `status` | Only songs in that status |
+| `external_ref` | Only songs with your reference |
+| `cursor` | The `next_cursor` of the page before |
+
+```json
+{
+  "object": "list",
+  "data": [ { "id": "8e63b47f-1567-446e-85bd-43fb794c4605", "object": "job", "status": "delivered", "files": [] } ],
+  "has_more": true,
+  "next_cursor": "MjAyNi0xMi0xOFQwMzozMTowMS4wNDAzMDMrMDA6MDA"
+}
+```
+
+- With `status`, a page can hold fewer than `limit` songs. Go on while `has_more` is `true`.
+- A test key lists sandbox songs, a live key live ones.
 
 ## When a song is not made
 

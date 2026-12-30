@@ -1,9 +1,9 @@
 ---
 title: "The artist's ID check"
-description: "When a recording matches a released one, its artist confirms it is theirs."
+description: "When a recording matches a released one, its artist confirms it is theirs. And when a song is held for our team."
 ---
 
-Under an agreement where you hold the rights to each recording, songs are not held. Without one, a recording that matches a released recording is held until its artist confirms it is theirs.
+Under an agreement where you hold the rights to each recording, songs are not held for the ID check. Without one, a recording that matches a released recording is held until its artist confirms it is theirs.
 
 The job shows `on_hold` with:
 
@@ -27,4 +27,17 @@ and you get a `job.on_hold` [webhook](/webhooks).
 
 - If the ID is not the release's artist, the song ends `refused`, not billed.
 - Once an artist is verified, their later songs on your account are not held again.
-- `hold.reason` `review` means our team is checking something: nothing for you to do.
+
+## Held for our team
+
+When our recording check cannot run at once, or the artist's ID check needs a person to look at it, the song is held with:
+
+```json
+"hold": { "reason": "review", "verify_url": null }
+```
+
+and you get a `job.on_hold` [webhook](/webhooks). Nothing is needed from you.
+
+- Once it is cleared, the song goes on by itself: you get `job.awaiting_lyrics` if you review the lyrics; otherwise the song is made and delivered as usual.
+- If we cannot use it, it ends `refused`, not billed.
+- If the check keeps failing, our team is told and decides.

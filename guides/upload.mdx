@@ -29,5 +29,5 @@ curl -X PUT "$UPLOAD_URL" -H "Content-Type: audio/flac" --data-binary @master.fl
 
 - The link works for **2 hours**.
 - Send **one mixed recording** (vocals and music together), not stems.
-- WAV, AIFF, FLAC, MP3 or M4A, up to 200 MB. FLAC is lossless and about half the size of WAV.
-- One upload can make **several languages**: send one job per language with the same `upload_id`. Once the first song's files are deleted (30 days after delivery), upload again.
+- WAV, AIFF, FLAC, MP3, M4A or AAC, up to 200 MB. FLAC is lossless and about half the size of WAV.
+- One upload can make **several languages**: send one job per language with the same `upload_id`. The upload is deleted with the first song's files (we keep them for at least 30 days after delivery); after that a new song answers `410 upload_expired`, so upload again.

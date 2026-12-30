@@ -4,7 +4,7 @@
     "title": "lyrical API",
     "version": "1.2.0",
     "summary": "A released song, sung in another language, in the original singer's voice.",
-    "description": "Upload a recording, choose a language, and download the finished song. This file describes every endpoint of `/api/v1`; the partner guide (docs/api/GUIDE.md) explains the flow. Start with a test key (`lyr_test_`): the sandbox runs every step for free and nothing is sung. A live key (`lyr_live_`) makes real songs, billed per delivered song and per line kept by an edit.\n\nEvery answer is JSON and carries an `X-Request-Id`. Retry `500` and `503` after a short wait, and `429` after `Retry-After`, with the same `Idempotency-Key`, except `429 relisten_limit`, which is final. Do not retry other `4xx` unchanged."
+    "description": "Upload a recording, choose a language, and download the finished song. This file describes every endpoint of `/api/v1`; the guides on this site explain the flow. Start with a test key (`lyr_test_`): the sandbox runs every step for free and nothing is sung. A live key (`lyr_live_`) makes real songs, billed per delivered song and per line kept by an edit.\n\nEvery answer is JSON and carries an `X-Request-Id`. Retry `500` and `503` after a short wait, and `429` after `Retry-After`, with the same `Idempotency-Key`, except `429 relisten_limit`, which is final. Do not retry other `4xx` unchanged."
   },
   "servers": [
     {
@@ -244,7 +244,7 @@
               "example": {
                 "upload_id": "8e63b47f-1567-446e-85bd-43fb794c4605",
                 "title": "Better Today",
-                "artist": "Elle",
+                "artist": "Coffey Anderson",
                 "target_language": "es",
                 "external_ref": "order-1001"
               }
@@ -341,7 +341,7 @@
             "$ref": "#/components/responses/Unauthorized"
           },
           "402": {
-            "description": "`payment_required`: paying from prepaid credit (a lyrical studio account), and the credit left after the songs and edits already on their way does not cover this one. Buy credit (Account, then API), then send it again. Accounts invoiced under an agreement never get it.",
+            "description": "`payment_required`: no price is agreed yet for a song, or for a changed line (line edits have their own price): write to us. Or, paying from prepaid credit: the credit left after the songs and edits already on their way does not cover this one. Buy credit in the lyrical console (Usage and billing), then send it again.",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
@@ -357,7 +357,7 @@
                     "value": {
                       "error": {
                         "code": "payment_required",
-                        "message": "Not enough credit: $1.20 free, and this costs $5.00. Buy credit on your lyrical account (Account, API)."
+                        "message": "Not enough credit for this one and the ones on their way. Buy credit in the lyrical console (Usage and billing)."
                       }
                     }
                   },
@@ -426,7 +426,7 @@
             }
           },
           "410": {
-            "description": "`upload_expired`: the upload was deleted with its first song's files (30 days after delivery). Upload again.",
+            "description": "`upload_expired`: the upload was deleted with its first song's files, which we keep for at least 30 days after delivery. Upload again.",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
@@ -478,7 +478,7 @@
             }
           },
           "422": {
-            "description": "`unsupported_language`: a language we do not sing into, an unknown `source_language`, the same language as the original.",
+            "description": "`unsupported_language`: a language we do not sing into, an unknown `source_language`, the same language as the original, or a `target_variant` for a language other than Spanish.",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
@@ -505,6 +505,15 @@
                         "code": "unsupported_language",
                         "message": "The song is already in that language. Choose another target_language.",
                         "param": "target_language"
+                      }
+                    }
+                  },
+                  "target_variant": {
+                    "value": {
+                      "error": {
+                        "code": "unsupported_language",
+                        "message": "target_variant is for Spanish (target_language es) only.",
+                        "param": "target_variant"
                       }
                     }
                   }
@@ -547,6 +556,122 @@
                 }
               }
             }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "get": {
+        "operationId": "listJobs",
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Your songs",
+        "description": "Your songs, newest first, a page at a time, each as `GET /jobs/{id}` shows it: its `hold`, and its `files` once delivered. A test key lists sandbox songs, a live key live ones. With `status`, a page can hold fewer than `limit` songs: go on while `has_more` is true.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Songs a page, 1 to 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Only songs in this status.",
+            "schema": {
+              "$ref": "#/components/schemas/JobStatus"
+            }
+          },
+          {
+            "name": "external_ref",
+            "in": "query",
+            "required": false,
+            "description": "Only songs with this reference of yours.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "The `next_cursor` of the page before.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{8,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of songs.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: a query parameter is not right; `param` names it.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "bad_query": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_request",
+                        "message": "The query is not right: Too big: expected number to be <=100.",
+                        "param": "limit"
+                      }
+                    }
+                  },
+                  "bad_cursor": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_request",
+                        "message": "That cursor is not one we gave. Use next_cursor from the page before.",
+                        "param": "cursor"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -1190,7 +1315,7 @@
             "$ref": "#/components/responses/Unauthorized"
           },
           "402": {
-            "description": "`payment_required`: paying from prepaid credit (a lyrical studio account), and the credit left after the songs and edits already on their way does not cover this one. Buy credit (Account, then API), then send it again. Accounts invoiced under an agreement never get it.",
+            "description": "`payment_required`: no price is agreed yet for a song, or for a changed line (line edits have their own price): write to us. Or, paying from prepaid credit: the credit left after the songs and edits already on their way does not cover this one. Buy credit in the lyrical console (Usage and billing), then send it again.",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/X-Request-Id"
@@ -1206,7 +1331,7 @@
                     "value": {
                       "error": {
                         "code": "payment_required",
-                        "message": "Not enough credit: $1.20 free, and this costs $5.00. Buy credit on your lyrical account (Account, API)."
+                        "message": "Not enough credit for this one and the ones on their way. Buy credit in the lyrical console (Usage and billing)."
                       }
                     }
                   },
@@ -1635,7 +1760,7 @@
     "job.on_hold": {
       "post": {
         "summary": "job.on_hold",
-        "description": "The song is held: `job.hold` says why. For `id_check`, send `job.hold.verify_url` to the artist; once they are verified you get `job.awaiting_lyrics` (with `review_lyrics: true`) or the song goes on to `making`. We `POST` it to your HTTPS address. Answer any `2xx` within 10 seconds; anything else, a timeout or a redirect is a miss, and we try again after 1, 5, 15 and 30 minutes, then 1, 2 and 4 hours, and every 4 hours after that, for 24 hours. Events can arrive out of order: go by `job.status`.",
+        "description": "The song is held: `job.hold` says why. For `id_check`, send `job.hold.verify_url` to the artist. For `review`, our team is checking (our recording check could not run yet, or a person looks at the ID check): nothing for you to do. Once the hold lifts you get `job.awaiting_lyrics` (with `review_lyrics: true`) or the song goes on to `making` by itself. We `POST` it to your HTTPS address. Answer any `2xx` within 10 seconds; anything else, a timeout or a redirect is a miss, and we try again after 1, 5, 15 and 30 minutes, then 1, 2 and 4 hours, and every 4 hours after that, for 24 hours. Events can arrive out of order: go by `job.status`.",
         "parameters": [
           {
             "$ref": "#/components/parameters/LyricalSignature"
@@ -2143,6 +2268,14 @@
             "type": "boolean",
             "description": "`true` to check the heard lyrics before the song is made. Left out, your account's setting applies (normally `false`)."
           },
+          "target_variant": {
+            "type": "string",
+            "enum": [
+              "latam",
+              "spain"
+            ],
+            "description": "Spanish only: `latam` (Latin America) or `spain`, for the region's words. Leave it out for our default."
+          },
           "external_ref": {
             "anyOf": [
               {
@@ -2282,6 +2415,7 @@
           "source_language",
           "target_language",
           "review_lyrics",
+          "target_variant",
           "external_ref",
           "sandbox",
           "created_at",
@@ -2311,7 +2445,7 @@
                 "type": "null"
               }
             ],
-            "description": "While `making`, the step, for example `listening`, `writing`, `singing` or `finishing`. Otherwise null. New steps can be added."
+            "description": "While `making`, the step: `listening`, `writing`, `singing`, `mixing` or `finishing`. Otherwise null. New steps may be added, so do not fail on one you do not know."
           },
           "title": {
             "type": "string"
@@ -2335,6 +2469,21 @@
           },
           "review_lyrics": {
             "type": "boolean"
+          },
+          "target_variant": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "latam",
+                  "spain"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Spanish wording, or null when none was asked."
           },
           "external_ref": {
             "anyOf": [
@@ -2388,7 +2537,7 @@
                 "type": "null"
               }
             ],
-            "description": "Null until delivered. An empty list once the files are deleted, 30 days after delivery."
+            "description": "Null until delivered. Each link lasts 24 hours: read the job again for fresh ones. Keep your own copy: we keep the files for at least 30 days after delivery and may delete them after that, and then this is an empty list."
           },
           "version": {
             "anyOf": [
@@ -2412,6 +2561,41 @@
               }
             ],
             "description": "Null unless the song is `on_hold`; then why it waits."
+          }
+        }
+      },
+      "JobList": {
+        "type": "object",
+        "required": [
+          "object",
+          "data",
+          "has_more",
+          "next_cursor"
+        ],
+        "properties": {
+          "object": {
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Job"
+            },
+            "description": "Newest first, each as `GET /jobs/{id}` shows it."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "There are older songs: ask again with `cursor` set to `next_cursor`."
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -2607,7 +2791,7 @@
           "idx": {
             "type": "integer",
             "minimum": 0,
-            "description": "The line's `idx` from `lines.json`."
+            "description": "The line's `idx` from `lines.json`, counted from 0 (the heard lyrics' `index` counts from 1)."
           },
           "text": {
             "anyOf": [

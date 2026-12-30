@@ -8,10 +8,12 @@ description: "Test and live keys, the headers every request carries, and retryin
 | Key | What it does | Keep it |
 |---|---|---|
 | Test, `lyr_test_...` | Runs the whole API in the [sandbox](/sandbox): nothing is sung or billed | Secret. Shown once. Start here |
-| Live, `lyr_live_...` | Makes real songs, billed per delivered song | Secret, on your servers only. Shown once |
+| Live, `lyr_live_...` | Makes real songs, billed per delivered song | Secret, on your servers only. Shown once. Issued by our team |
 | Webhook secret, `whsec_...` | Proves a [webhook](/webhooks) came from us | Secret. Sent once you give us an HTTPS address |
 
-The API is for companies we approve. Once approved, you make test keys yourself in [lyrical studio](https://lyricalglobal.com/studio/account/api) (Account, then API). We agree your price with you and set up your live key. If a key leaks, revoke it there or ask us, and make another.
+The API is for companies we approve. Once approved, you make test keys yourself: sign in to the [lyrical console](https://lyricalglobal.com/console) with the address we approved and open **Keys**. Live keys are issued by our team, once we have agreed your price.
+
+If a test key leaks, revoke it on the **Keys** page and make another. If your live key leaks, write to us at once: we revoke it and issue a new one.
 
 A test key sees only sandbox songs, and a live key only live ones.
 

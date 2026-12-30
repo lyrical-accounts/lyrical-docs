@@ -11,7 +11,7 @@ curl -X POST https://lyricalglobal.com/api/v1/jobs \
   -d '{
     "upload_id": "8e63b47f-1567-446e-85bd-43fb794c4605",
     "title": "Better Today",
-    "artist": "Elle",
+    "artist": "Coffey Anderson",
     "target_language": "es",
     "external_ref": "order-1001"
   }'
@@ -24,7 +24,8 @@ curl -X POST https://lyricalglobal.com/api/v1/jobs \
 | `artist` | Yes | The singer, 1 to 200 characters |
 | `target_language` | Yes | A code from `GET /languages`, for example `es` |
 | `source_language` | No | The original's language. Leave it out and we hear it from the recording |
-| `review_lyrics` | No | `true` to [check the lyrics](/guides/review-lyrics) before the song is made. Default `false`: we confirm them for you |
+| `review_lyrics` | No | `true` to [check the lyrics](/guides/review-lyrics) before the song is made. Default `false` (we confirm them for you), unless your agreement sets it |
+| `target_variant` | No | Spanish only: `latam` (Latin America) or `spain`, for the region's words. Leave it out for our default |
 | `external_ref` | No | Your own reference, up to 255 characters. Returned on the job and in webhooks |
 
 The answer is `202 Accepted` with the job:
@@ -36,10 +37,11 @@ The answer is `202 Accepted` with the job:
   "status": "queued",
   "stage": null,
   "title": "Better Today",
-  "artist": "Elle",
+  "artist": "Coffey Anderson",
   "source_language": null,
   "target_language": "es",
   "review_lyrics": false,
+  "target_variant": null,
   "external_ref": "order-1001",
   "sandbox": false,
   "created_at": "2026-12-18T03:31:01.040303+00:00",

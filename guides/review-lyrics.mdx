@@ -3,7 +3,7 @@ title: "Review the lyrics"
 description: "Check the words we heard, and the language we heard them in, before a song is made."
 ---
 
-Only for songs sent with `review_lyrics: true`. These are the **original** words, before translation: you correct what we heard, and we translate and sing from your version.
+Only for songs sent with `review_lyrics: true`, or when your agreement makes it your default. When the job is `awaiting_lyrics`, read what we heard. These are the **original** words, before translation: you correct what we heard, and we translate and sing from your version.
 
 ```bash
 curl https://lyricalglobal.com/api/v1/jobs/$JOB_ID/lyrics -H "Authorization: Bearer $LYRICAL_KEY"
@@ -30,6 +30,8 @@ curl https://lyricalglobal.com/api/v1/jobs/$JOB_ID/lyrics -H "Authorization: Bea
 }
 ```
 
+`index` counts the heard lines from 1. It is not the `idx` you use to [change lines](/guides/change-lines) after delivery: that comes from `lines.json` and counts from 0.
+
 ## Confirm or correct
 
 Send the lyrics back, one sung line per line, up to 20,000 characters, in UTF-8. Sending the heard text unchanged confirms it.
@@ -41,7 +43,7 @@ curl -X POST https://lyricalglobal.com/api/v1/jobs/$JOB_ID/lyrics \
   -d '{"text": "I woke up early\nThe light came through"}'
 ```
 
-The answer is the job, now `making`. `409 lyrics_not_ready` means the words are not heard yet; `409 lyrics_not_awaited` means the job is past this step.
+The answer is the job, now `making`. `GET` answers `409 lyrics_not_ready` while the words are not heard yet; `POST` answers `409 lyrics_not_awaited` when the job is not waiting for its lyrics.
 
 ## The wrong language?
 
@@ -55,6 +57,6 @@ curl -X POST https://lyricalglobal.com/api/v1/jobs/$JOB_ID/relisten \
 ```
 
 - The job goes back to `reading`, and in about a minute it is `awaiting_lyrics` again with the words heard in that language. You get `job.awaiting_lyrics` again.
-- `language` cannot be the `target_language` or the language we already heard.
+- `language` is a code from `GET /languages`. It cannot be the `target_language`, or the language we already heard (`422 unsupported_language`, `400 invalid_request`).
 - A song can be heard 3 times at most (`429 relisten_limit`). Then correct the words and confirm.
-- Without a review, send `source_language` on the job if you know it: we then listen in that language from the start.
+- Only while the job is `awaiting_lyrics`, so only with a lyrics review. Without a review, send `source_language` on the job if you know it: we then listen in that language from the start.

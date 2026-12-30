@@ -13,26 +13,26 @@ The `message` is for people and may change. `param` names the field at fault, wh
 |---|---|---|
 | 400 | `invalid_request` | The body or a header is not right; `param` says which |
 | 401 | `unauthorized` | No key, a wrong key, a revoked key, or a disabled account |
-| 402 | `payment_required` | Prepaid credit: not enough for this song or change and the ones on their way |
+| 402 | `payment_required` | No price is agreed yet for a song, or for a changed line (line edits have their own price): write to us. Or, with prepaid credit: not enough credit for this song or edit and the ones on their way. Buy more in the lyrical console (Usage and billing) |
 | 404 | `job_not_found` | No job with that id on your account |
 | 404 | `upload_not_found` | Nothing was sent to that upload link yet, or the file was empty |
 | 404 | `edit_not_found` | No change with that id on that job |
 | 409 | `idempotency_conflict` | That `Idempotency-Key` was used for a different request |
-| 409 | `lyrics_not_ready` | The words are not heard yet |
-| 409 | `lyrics_not_awaited` | The job is not waiting for lyrics |
+| 409 | `lyrics_not_ready` | `GET /jobs/{id}/lyrics`: the words are not heard yet |
+| 409 | `lyrics_not_awaited` | `POST /jobs/{id}/lyrics` or `/relisten`: the job is not waiting for its lyrics |
 | 409 | `job_not_delivered` | Lines can be changed once the song is delivered |
 | 409 | `edit_in_progress` | The song has a change on its way |
 | 409 | `line_takes_full` | That line has been sung four times. Restore it or keep it |
 | 410 | `upload_expired` | The upload was deleted with its first song's files. Upload again |
-| 410 | `edit_window_closed` | More than 30 days since delivery |
+| 410 | `edit_window_closed` | More than 30 days since delivery: the song can no longer be changed |
 | 413 | `file_too_large` | Over 200 MB |
-| 415 | `unsupported_media_type` | Not WAV, AIFF, FLAC, MP3 or M4A |
-| 422 | `unsupported_language` | A language we do not sing into, or the same as the original |
+| 415 | `unsupported_media_type` | Not WAV, AIFF, FLAC, MP3, M4A or AAC |
+| 422 | `unsupported_language` | A language we do not sing into, the same as the original, or a `target_variant` for a language other than Spanish |
 | 422 | `line_not_found` | The song has no line with that `idx` |
 | 422 | `line_not_changed` | That line is as first delivered: nothing to restore |
 | 429 | `rate_limited` | Over your requests a minute. Wait for `Retry-After` |
-| 429 | `too_many_jobs` | Too many songs being made at once |
-| 429 | `too_many_edits` | Too many line changes open at once |
+| 429 | `too_many_jobs` | Too many songs being made at once. Send it again when one is done (`Retry-After: 60`) |
+| 429 | `too_many_edits` | Too many line changes open at once. Send it again when one is done (`Retry-After: 60`) |
 | 429 | `relisten_limit` | Heard 3 times already. Correct the words and confirm. Do not retry |
 | 500 | `internal_error` | Our fault. Try again; quote the `X-Request-Id` if it keeps happening |
 | 503 | `service_unavailable` | Busy for a moment. Try again shortly |

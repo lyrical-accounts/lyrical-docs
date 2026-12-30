@@ -8,14 +8,15 @@ description: "Test keys run the same API with sample files. Nothing is sung and 
 | Upload | A real upload: send any recording | The recording you want sung |
 | Lyrics | The same four sample lines for every song | The words we hear |
 | Time | About 20 seconds to the lyrics, then about a minute to delivery | About 15 minutes a song |
-| Files | Samples: a 3-second tone and your confirmed lyrics | The real song |
-| Webhooks | Sent to your address, signed | The same |
+| Files | Samples: a 3-second tone, your confirmed lyrics as `lines.json`, both in the package | The real song |
+| Webhooks | Sent to your address, signed, as for a live song | The same |
 | Line changes | About 20 seconds a line; nothing is sung | A few minutes a line |
 | Billing | None | Per delivered song and per line kept |
 
 - Each job says which it is: `"sandbox": true` or `false`, in webhooks too.
-- A test key sees only sandbox jobs and a live key only live ones (`404` for the other kind).
-- In the sandbox the lyrics are not translated: `target` repeats each line.
+- A test key sees only sandbox jobs and a live key only live ones (`404` for the other kind). `GET /jobs` lists the same way.
+- In the sandbox the lyrics are not translated: `target` in `lines.json` repeats each line.
+- `POST /jobs/{id}/relisten` hears the sample lines again at once, in the language you send.
 
 ## Test the endings
 
@@ -33,3 +34,5 @@ For a changed line, send one of these as its `text`:
 |---|---|
 | `sandbox misfit` | `not_kept`, with `reason` `unclear` (`kept` with `"keep": "always"`) |
 | `sandbox fail` | `failed` |
+
+A sandbox line's `preview_url` is the sample tone.

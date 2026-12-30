@@ -1,6 +1,6 @@
 ---
 title: "Download the files"
-description: "What a delivered song comes with, and how long the links and files last."
+description: "What a delivered song comes with, how long the links last, and why to keep your own copy."
 ---
 
 ```json
@@ -19,7 +19,7 @@ description: "What a delivered song comes with, and how long the links and files
 
 - **Each link saves the file under its `filename`.** Characters a file system refuses (such as `/` and `:`) become spaces.
 - **Links last 24 hours.** Read the job again for fresh links. A file link needs no API key.
-- **Files are deleted 30 days after delivery.** After that `files` is empty. Download and keep what you need.
+- **Keep your own copy of the files.** We keep them for at least 30 days after delivery and may delete them after that; then `files` is an empty list.
 - Rarely, a song is delivered without its package. The MP3 and the lyrics are always there. Tell us and we will look.
 
 ## lines.json
@@ -41,4 +41,4 @@ description: "What a delivered song comes with, and how long the links and files
 }
 ```
 
-`source` is the original line and `target` the sung line. `section` is a label such as `Verse 1` or `Chorus`. Times are seconds from the start of the song.
+`idx` numbers the lines from 0: it is the number you use to [change lines](/guides/change-lines). `source` is the original line and `target` the sung line. `section` is a label such as `Verse 1` or `Chorus`. Times are seconds from the start of the song.

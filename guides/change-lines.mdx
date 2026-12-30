@@ -3,7 +3,7 @@ title: "Change lines"
 description: "New words for chosen lines of a delivered song, sung again in the same voice."
 ---
 
-After a song is delivered you can change the words of some of its lines, or have a line sung again. We sing only those lines and put them into the song. Everything else stays exactly as delivered. Name each line by its `idx` from `lines.json`.
+After a song is delivered you can change the words of some of its lines, or have a line sung again. We sing only those lines and put them into the song. Everything else stays exactly as delivered. Name each line by its `idx` from `lines.json` ([Download](/guides/download)), which counts from 0. It is not the `index` of the heard lyrics, which counts from 1.
 
 ```bash
 curl -X POST https://lyricalglobal.com/api/v1/jobs/$JOB_ID/edits \
@@ -53,7 +53,8 @@ A line has the room the melody gives it. We check every new line before it goes 
 - A sung line has a `preview_url`: the new line with a second of the song either side, for 24 hours. Listen before you decide.
 - `"keep": "always"` keeps every sung line whatever the check finds. The line still carries its `reason`, and it is billed.
 - A line can be sung four times at most, the first delivery counted (`409 line_takes_full`).
+- A changed line has its own price, set in your agreement. Until it is agreed, an edit that sings a line answers `402 payment_required`: write to us.
 
 ## The song afterwards
 
-When the change is `done`, read the job: `files` has the new audio and `lines.json`, and `version` has gone up. The package is made again a moment later. The song as first delivered is never written over, and `restore` brings any line back. Lines are sung one at a time, a few minutes each. One change per song at a time; changes are possible for 30 days after delivery.
+When the change is `done`, read the job: `files` has the new audio and `lines.json`, and `version` has gone up. The package is made again a moment later. The song as first delivered is never written over, and `restore` brings any line back. Lines are sung one at a time, a few minutes each. One change per song at a time (`409 edit_in_progress`). Lines can be changed for 30 days after delivery; after that an edit answers `410 edit_window_closed`.

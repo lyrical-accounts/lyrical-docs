@@ -5,7 +5,7 @@ description: "Send a recording, name a language, and get the same song back sung
 
 The lyrical API does what lyrical studio does, from your own systems: you upload a recording, choose a language, and download the finished song.
 
-The API is for labels, publishers and platforms that we approve. [Request access](https://lyricalglobal.com/enterprise#access), and once you are approved you can make a free sandbox key straight away.
+The API is for labels, publishers and platforms that we approve. [Request access](https://lyricalglobal.com/enterprise#access), and once you are approved you can make a free test key in the [lyrical console](https://lyricalglobal.com/console) straight away.
 
 ## At a glance
 
@@ -14,14 +14,15 @@ The API is for labels, publishers and platforms that we approve. [Request access
 | Base address | `https://lyricalglobal.com/api/v1` |
 | Sign in | `Authorization: Bearer lyr_live_...` on every request |
 | Format | JSON in, JSON out. Every answer carries an `X-Request-Id` |
-| What you send | One mixed recording (vocals and music together): WAV, AIFF, FLAC, MP3 or M4A, up to 200 MB |
+| What you send | One mixed recording (vocals and music together): WAV, AIFF, FLAC, MP3, M4A or AAC, up to 200 MB |
 | What you get | A 320 kbps MP3, the lyrics before and after with timings (JSON), and a package: WAV master, MP3, the new vocal alone, the instrumental alone, a lyric sheet |
 | Languages | 50. `GET /languages` lists them |
+| Lyrics check | Optional. Unless your agreement sets it, we confirm the lyrics for you and the song goes straight through |
 | Turnaround | About 15 minutes a song once the lyrics are confirmed. Longer for a long song or a busy queue |
-| Progress | Signed webhooks, or reading the job |
+| Progress | Signed webhooks, or reading the job. `GET /jobs` lists all your songs |
 | Changes after delivery | New words for chosen lines, sung again. Only those lines change |
 | Sandbox | Test keys run every step with sample files, in about two minutes. Nothing is sung or billed |
-| Files kept | **30 days after delivery, then deleted.** Download what you want to keep |
+| Files kept | Download links last a short time: ask for fresh ones with `GET /jobs/{id}`. **Keep your own copy of the files:** we keep them for at least 30 days after delivery and may delete them after that |
 
 ## How a song goes through
 
@@ -39,7 +40,7 @@ The API is for labels, publishers and platforms that we approve. [Request access
     Check the words we heard before the song is made. See [Review the lyrics](/guides/review-lyrics).
   </Step>
   <Step title="Download the files">
-    Links last 24 hours; the files last 30 days. See [Download](/guides/download).
+    Links last 24 hours: keep your own copy of the files. See [Download](/guides/download).
   </Step>
   <Step title="Change lines (optional)">
     New words for chosen lines, sung again in the same voice. See [Change lines](/guides/change-lines).

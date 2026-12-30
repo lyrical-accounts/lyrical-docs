@@ -7,12 +7,14 @@ Give us one HTTPS address. We send its signing secret once; changing the address
 
 | `type` | When |
 |---|---|
-| `job.on_hold` | Held for the artist's ID check: `job.hold.verify_url` is the link to send them |
+| `job.on_hold` | Held: `job.hold` says why. `id_check`: send `job.hold.verify_url` to the artist. `review`: our team is checking it; wait |
 | `job.awaiting_lyrics` | The lyrics are ready to check (only with `review_lyrics: true`) |
 | `job.delivered` | The files are ready |
 | `job.failed` | We could not make the song |
 | `job.refused` | The recording cannot be used |
-| `job.edited` | A delivered song's lines changed. `job` has the new files |
+| `job.edited` | A delivered song's lines changed: your edit has ended, or our own check replaced a line. `job` has the new files |
+
+When a hold lifts, a song whose lyrics you review gets `job.awaiting_lyrics`; one whose lyrics we confirm goes on by itself. See [the ID check](/guides/id-check).
 
 ```json
 {
@@ -24,7 +26,7 @@ Give us one HTTPS address. We send its signing secret once; changing the address
 }
 ```
 
-`job` is the job as `GET /jobs/{id}` shows it when we send. A `job.edited` event also carries `edit`, or `null` when our own check replaced a line.
+`job` is the job as `GET /jobs/{id}` shows it when we send, files included. A `job.edited` event also carries `edit`: your edit as `GET /jobs/{id}/edits/{edit_id}` shows it, or `null` when our own check replaced a line. It is sent within about a minute of the last line ending.
 
 | Header | Holds |
 |---|---|
@@ -74,4 +76,4 @@ Reply with any `2xx` within 10 seconds, then do the work. Anything else, a timeo
 
 - The same event can arrive twice. Keep the `event_id`s you handled and skip repeats.
 - Events can arrive out of order. Go by `job.status`, or read the job.
-- If your address was down for more than 24 hours, read your open jobs to catch up.
+- If your address was down for more than 24 hours, catch up with [`GET /jobs`](/guides/follow-a-song#all-your-songs) and a `status` filter, for example `status=awaiting_lyrics`, `status=on_hold` and `status=delivered`.

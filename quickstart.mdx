@@ -1,47 +1,160 @@
 ---
 title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+description: "From a test key to a finished song in about two minutes, in the sandbox."
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
+<Note>
+Start with a **test key** (`lyr_test_...`). It runs every step in the sandbox with sample files: nothing is sung and nothing is billed. Swap in your live key when your integration works. Nothing else changes.
+</Note>
 
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
+## 1. Get your key
 
-## Prerequisites
+Once we have approved your company, sign in to [lyrical studio](https://lyricalglobal.com/studio/account/api) with the address we approved, open **Account**, then **API**, and make a test key. It is shown once: keep it on your servers.
 
-Before you begin, you must have:
+```bash
+export LYRICAL_KEY="lyr_test_..."
+```
 
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
+## 2. Check the key works
 
-## Get started
+<CodeGroup>
+```bash cURL
+curl https://lyricalglobal.com/api/v1/languages \
+  -H "Authorization: Bearer $LYRICAL_KEY"
+```
 
-<Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
+```python Python
+import os, requests
 
-    ```bash inline
-    npm install your-package
-    ```
-  </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
+BASE = "https://lyricalglobal.com/api/v1"
+HEADERS = {"Authorization": f"Bearer {os.environ['LYRICAL_KEY']}"}
 
-    ```bash inline
-    your-cli init
-    ```
-  </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
+print(requests.get(f"{BASE}/languages", headers=HEADERS).json())
+```
 
-    ```bash inline
-    your-cli start
-    ```
-  </Step>
-</Steps>
+```javascript JavaScript
+const BASE = 'https://lyricalglobal.com/api/v1'
+const headers = { Authorization: `Bearer ${process.env.LYRICAL_KEY}` }
 
-<Check>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
+console.log(await (await fetch(`${BASE}/languages`, { headers })).json())
+```
+</CodeGroup>
 
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
-</Check>
+## 3. Upload a recording
+
+Ask for an upload link with the file's name and size, then send the file to it.
+
+<CodeGroup>
+```bash cURL
+curl -X POST https://lyricalglobal.com/api/v1/uploads \
+  -H "Authorization: Bearer $LYRICAL_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"filename": "master.flac", "bytes": 48213004}'
+
+curl -X PUT "$UPLOAD_URL" -H "Content-Type: audio/flac" --data-binary @master.flac
+```
+
+```python Python
+path = "master.flac"
+up = requests.post(f"{BASE}/uploads", headers=HEADERS,
+                   json={"filename": path, "bytes": os.path.getsize(path)}).json()
+with open(path, "rb") as f:
+    requests.put(up["upload_url"], data=f, headers={"Content-Type": "audio/flac"}).raise_for_status()
+upload_id = up["id"]
+```
+
+```javascript JavaScript
+import { readFile, stat } from 'node:fs/promises'
+
+const path = 'master.flac'
+const up = await (await fetch(`${BASE}/uploads`, {
+  method: 'POST',
+  headers: { ...headers, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ filename: path, bytes: (await stat(path)).size }),
+})).json()
+await fetch(up.upload_url, { method: 'PUT', headers: { 'Content-Type': 'audio/flac' }, body: await readFile(path) })
+const uploadId = up.id
+```
+</CodeGroup>
+
+## 4. Make the song
+
+Send an `Idempotency-Key` so a retry never makes a second song.
+
+<CodeGroup>
+```bash cURL
+curl -X POST https://lyricalglobal.com/api/v1/jobs \
+  -H "Authorization: Bearer $LYRICAL_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: order-1001-es" \
+  -d '{"upload_id": "'"$UPLOAD_ID"'", "title": "Better Today", "artist": "Elle", "target_language": "es"}'
+```
+
+```python Python
+job = requests.post(f"{BASE}/jobs", headers={**HEADERS, "Idempotency-Key": "order-1001-es"}, json={
+    "upload_id": upload_id, "title": "Better Today", "artist": "Elle", "target_language": "es",
+}).json()
+print(job["id"], job["status"])
+```
+
+```javascript JavaScript
+const job = await (await fetch(`${BASE}/jobs`, {
+  method: 'POST',
+  headers: { ...headers, 'Content-Type': 'application/json', 'Idempotency-Key': 'order-1001-es' },
+  body: JSON.stringify({ upload_id: uploadId, title: 'Better Today', artist: 'Elle', target_language: 'es' }),
+})).json()
+console.log(job.id, job.status)
+```
+</CodeGroup>
+
+## 5. Wait for it
+
+In production, take the `job.delivered` [webhook](/webhooks). To try it now, read the job every 20 seconds until it stops.
+
+<CodeGroup>
+```bash cURL
+curl https://lyricalglobal.com/api/v1/jobs/$JOB_ID -H "Authorization: Bearer $LYRICAL_KEY"
+```
+
+```python Python
+import time
+
+STOP = {"delivered", "failed", "refused", "awaiting_lyrics", "on_hold"}
+while job["status"] not in STOP:
+    time.sleep(20)
+    job = requests.get(f"{BASE}/jobs/{job['id']}", headers=HEADERS).json()
+print(job["status"])
+```
+
+```javascript JavaScript
+const STOP = ['delivered', 'failed', 'refused', 'awaiting_lyrics', 'on_hold']
+let current = job
+while (!STOP.includes(current.status)) {
+  await new Promise((r) => setTimeout(r, 20_000))
+  current = await (await fetch(`${BASE}/jobs/${job.id}`, { headers })).json()
+}
+console.log(current.status)
+```
+</CodeGroup>
+
+## 6. Download the files
+
+A delivered job lists its files. Each link saves under its `filename` and lasts 24 hours. A file link needs no API key.
+
+<CodeGroup>
+```python Python
+for f in job["files"]:
+    with open(f["filename"], "wb") as out:
+        out.write(requests.get(f["url"]).content)
+```
+
+```javascript JavaScript
+import { writeFile } from 'node:fs/promises'
+
+for (const f of current.files) {
+  await writeFile(f.filename, Buffer.from(await (await fetch(f.url)).arrayBuffer()))
+}
+```
+</CodeGroup>
+
+<Tip>Next: send `review_lyrics: true` to [check the words](/guides/review-lyrics) before a song is made, and point your [webhook](/webhooks) at your servers.</Tip>

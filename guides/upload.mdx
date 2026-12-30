@@ -1,0 +1,33 @@
+---
+title: "Upload the recording"
+description: "Ask for an upload link, then send the file to it."
+---
+
+```bash
+curl -X POST https://lyricalglobal.com/api/v1/uploads \
+  -H "Authorization: Bearer $LYRICAL_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"filename": "master.flac", "bytes": 48213004}'
+```
+
+```json
+{
+  "id": "8e63b47f-1567-446e-85bd-43fb794c4605",
+  "object": "upload",
+  "upload_url": "https://...",
+  "method": "PUT",
+  "max_bytes": 200000000,
+  "expires_at": "2026-12-18T05:31:00.321Z"
+}
+```
+
+Then send the file itself, as the whole request body:
+
+```bash
+curl -X PUT "$UPLOAD_URL" -H "Content-Type: audio/flac" --data-binary @master.flac
+```
+
+- The link works for **2 hours**.
+- Send **one mixed recording** (vocals and music together), not stems.
+- WAV, AIFF, FLAC, MP3 or M4A, up to 200 MB. FLAC is lossless and about half the size of WAV.
+- One upload can make **several languages**: send one job per language with the same `upload_id`. Once the first song's files are deleted (30 days after delivery), upload again.

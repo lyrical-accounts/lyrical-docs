@@ -1,73 +1,32 @@
 {
   "$schema": "https://mintlify.com/docs.json",
   "theme": "mint",
-  "version": 2,
-  "name": "Mintlify Starter Kit",
-  "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
-  },
+  "name": "lyrical API",
+  "description": "Send a recording, name a language, and get the same song back sung in it, in the original singer's voice.",
+  "colors": { "primary": "#4433D6", "light": "#4433D6", "dark": "#4433D6" },
+  "appearance": { "default": "light", "strict": true },
   "favicon": "/favicon.svg",
-  "navigation": {
-    "pages": [
-      {
-        "group": "Getting Started",
-        "pages": [
-          "index",
-          "quickstart"
-        ]
-      }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
+  "logo": { "light": "/logo/light.svg", "dark": "/logo/light.svg", "href": "https://lyricalglobal.com" },
+  "fonts": { "heading": { "family": "Fraunces" }, "body": { "family": "Archivo" } },
   "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:support@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://app.mintlify.com"
-    }
+    "links": [{ "label": "lyricalglobal.com", "href": "https://lyricalglobal.com" }],
+    "primary": { "type": "button", "label": "Request access", "href": "https://lyricalglobal.com/platforms#access" }
   },
-  "contextual": {
-    "options": [
-      "copy",
-      "view",
-      "chatgpt",
-      "claude",
-      "perplexity",
-      "mcp",
-      "cursor",
-      "vscode"
+  "api": { "playground": { "display": "simple" }, "examples": { "languages": ["curl", "python", "javascript"] } },
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Guides",
+        "groups": [
+          { "group": "Get started", "pages": ["introduction", "quickstart", "authentication"] },
+          { "group": "Make a song", "pages": ["guides/upload", "guides/make-a-song", "guides/follow-a-song", "guides/review-lyrics", "guides/download", "guides/change-lines"] },
+          { "group": "Rights", "pages": ["guides/id-check"] },
+          { "group": "Build", "pages": ["webhooks", "sandbox"] },
+          { "group": "Reference", "pages": ["usage", "limits", "errors", "billing", "changelog", "help"] }
+        ]
+      },
+      { "tab": "API reference", "openapi": "openapi.json" }
     ]
   },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
-  }
+  "footer": { "socials": { "website": "https://lyricalglobal.com" } }
 }

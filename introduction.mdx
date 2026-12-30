@@ -1,0 +1,52 @@
+---
+title: "The lyrical API"
+description: "Send a recording, name a language, and get the same song back sung in it, in the original singer's voice, over the original music."
+---
+
+The lyrical API does what lyrical studio does, from your own systems: you upload a recording, choose a language, and download the finished song.
+
+The API is for labels, publishers and platforms that we approve. [Request access](https://lyricalglobal.com/platforms#access), and once you are approved you can make a free sandbox key straight away.
+
+## At a glance
+
+| | |
+|---|---|
+| Base address | `https://lyricalglobal.com/api/v1` |
+| Sign in | `Authorization: Bearer lyr_live_...` on every request |
+| Format | JSON in, JSON out. Every answer carries an `X-Request-Id` |
+| What you send | One mixed recording (vocals and music together): WAV, AIFF, FLAC, MP3 or M4A, up to 200 MB |
+| What you get | A 320 kbps MP3, the lyrics before and after with timings (JSON), and a package: WAV master, MP3, the new vocal alone, the instrumental alone, a lyric sheet |
+| Languages | 50. `GET /languages` lists them |
+| Turnaround | About 15 minutes a song once the lyrics are confirmed. Longer for a long song or a busy queue |
+| Progress | Signed webhooks, or reading the job |
+| Changes after delivery | New words for chosen lines, sung again. Only those lines change |
+| Sandbox | Test keys run every step with sample files, in about two minutes. Nothing is sung or billed |
+| Files kept | **30 days after delivery, then deleted.** Download what you want to keep |
+
+## How a song goes through
+
+<Steps>
+  <Step title="Upload the recording">
+    Ask for an upload link, then `PUT` the file to it. See [Upload](/guides/upload).
+  </Step>
+  <Step title="Make the song">
+    One request per target language. See [Make a song](/guides/make-a-song).
+  </Step>
+  <Step title="Wait">
+    For a webhook, or read the job. See [Follow a song](/guides/follow-a-song).
+  </Step>
+  <Step title="Review the lyrics (optional)">
+    Check the words we heard before the song is made. See [Review the lyrics](/guides/review-lyrics).
+  </Step>
+  <Step title="Download the files">
+    Links last 24 hours; the files last 30 days. See [Download](/guides/download).
+  </Step>
+  <Step title="Change lines (optional)">
+    New words for chosen lines, sung again in the same voice. See [Change lines](/guides/change-lines).
+  </Step>
+</Steps>
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">Your first song, from a test key to the files.</Card>
+  <Card title="API reference" icon="code" href="/api-reference">Every endpoint, field and answer.</Card>
+</CardGroup>

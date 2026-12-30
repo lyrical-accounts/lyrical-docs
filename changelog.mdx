@@ -1,0 +1,17 @@
+---
+title: "Changelog"
+description: "What changed in the API, and when."
+---
+
+<Update label="30 December 2026" description="Version 1.2">
+- Hear a song again in another language: `POST /jobs/{id}/relisten`.
+- `language_code` and `candidates` on the lyrics.
+- `hold` on a held job, with the artist's ID check link, and the `job.on_hold` webhook. A song held for the ID check now sends `job.on_hold` where it sent `job.awaiting_lyrics`.
+- Files are named `<title>_<language>.mp3` and `.zip`, and each link saves under that name.
+</Update>
+
+<Update label="25 December 2026" description="Version 1.1">
+- Change lines of a delivered song: `POST /jobs/{id}/edits`, the `job.edited` webhook, `version` on a job, and `edits` and `lines_edited` in usage.
+</Update>
+
+The address stays `/v1`. A change that would break your integration comes as `/v2`, announced well ahead, with `/v1` kept running alongside.

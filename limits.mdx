@@ -1,0 +1,16 @@
+---
+title: "Limits"
+description: "What one key and one account can do at once. Your agreement can raise them."
+---
+
+| Limit | Default | Over it |
+|---|---|---|
+| Requests a minute, per key | 60 | `429 rate_limited`, with `Retry-After` in seconds |
+| Songs being made at once, per account (live and sandbox apart) | 5 | `429 too_many_jobs` |
+| Line changes open at once, per account | As many as songs | `429 too_many_edits` |
+| Line changes of one song at once | 1 | `409 edit_in_progress` |
+| Lines in one change | 20 | `400 invalid_request` |
+| Times one line can be sung | 4, the first delivery counted | `409 line_takes_full` |
+| Upload size | 200 MB | `413 file_too_large` |
+
+Songs waiting for your lyrics review do not count as being made. On a `429`, wait for `Retry-After`, then send the same request with the same `Idempotency-Key`.

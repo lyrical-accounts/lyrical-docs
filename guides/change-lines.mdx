@@ -1,0 +1,59 @@
+---
+title: "Change lines"
+description: "New words for chosen lines of a delivered song, sung again in the same voice."
+---
+
+After a song is delivered you can change the words of some of its lines, or have a line sung again. We sing only those lines and put them into the song. Everything else stays exactly as delivered. Name each line by its `idx` from `lines.json`.
+
+```bash
+curl -X POST https://lyricalglobal.com/api/v1/jobs/$JOB_ID/edits \
+  -H "Authorization: Bearer $LYRICAL_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: edit-order-1001-es-1" \
+  -d '{
+    "lines": [
+      { "idx": 3, "text": "Me levanté con el sol" },
+      { "idx": 7 },
+      { "idx": 9, "restore": true }
+    ]
+  }'
+```
+
+| A line with | Does |
+|---|---|
+| `idx` and `text` | Sings the line again with your new words (300 characters at most) |
+| `idx` alone | Sings the line again with the same words |
+| `idx` and `restore: true` | Puts the line back as first delivered. Nothing is sung |
+
+| Field | Required | What |
+|---|---|---|
+| `lines` | Yes | 1 to 20 lines, each once |
+| `keep` | No | `"if_passes"` (the default) or `"always"`, below |
+| `Idempotency-Key` header | Recommended | A retry with the same key and change answers the change already made |
+
+The answer is `202` with the change. Follow it with `GET /jobs/{id}/edits/{edit_id}`, or wait for the `job.edited` [webhook](/webhooks).
+
+| Line `status` | Means | Billed |
+|---|---|---|
+| `queued`, `singing` | On its way | |
+| `kept` | The new line is in the song | Yes (a restored line is free) |
+| `not_kept` | Sung, but it did not pass our check. The song keeps its line | No |
+| `failed` | Our fault. The song keeps its line. Send it again | No |
+
+## When the new words do not fit
+
+A line has the room the melody gives it. We check every new line before it goes into the song; a line that does not pass is left out, and its `reason` says why:
+
+| `reason` | Means | Try |
+|---|---|---|
+| `unclear` | The words could not be heard clearly | Fewer syllables, closer to the old line's length |
+| `off_pitch` | The line left the melody | Words closer to the old line's rhythm |
+| `quiet` | The line came out too quiet or was not sung | Send it again |
+
+- A sung line has a `preview_url`: the new line with a second of the song either side, for 24 hours. Listen before you decide.
+- `"keep": "always"` keeps every sung line whatever the check finds. The line still carries its `reason`, and it is billed.
+- A line can be sung four times at most, the first delivery counted (`409 line_takes_full`).
+
+## The song afterwards
+
+When the change is `done`, read the job: `files` has the new audio and `lines.json`, and `version` has gone up. The package is made again a moment later. The song as first delivered is never written over, and `restore` brings any line back. Lines are sung one at a time, a few minutes each. One change per song at a time; changes are possible for 30 days after delivery.

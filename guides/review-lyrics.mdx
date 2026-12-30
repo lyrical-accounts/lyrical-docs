@@ -1,0 +1,60 @@
+---
+title: "Review the lyrics"
+description: "Check the words we heard, and the language we heard them in, before a song is made."
+---
+
+Only for songs sent with `review_lyrics: true`. These are the **original** words, before translation: you correct what we heard, and we translate and sing from your version.
+
+```bash
+curl https://lyricalglobal.com/api/v1/jobs/$JOB_ID/lyrics -H "Authorization: Bearer $LYRICAL_KEY"
+```
+
+```json
+{
+  "object": "lyrics",
+  "job_id": "8e63b47f-1567-446e-85bd-43fb794c4605",
+  "language": "English",
+  "language_code": "en",
+  "candidates": [
+    { "language_code": "en", "name": "English", "confidence": 0.97 },
+    { "language_code": "es", "name": "Spanish", "confidence": 0.02 }
+  ],
+  "heard": {
+    "text": "I woke up early\nThe light came through",
+    "lines": [
+      { "index": 1, "text": "I woke up early", "start_s": 12.4, "end_s": 15.1 },
+      { "index": 2, "text": "The light came through", "start_s": 15.6, "end_s": 18.2 }
+    ]
+  },
+  "confirmed": null
+}
+```
+
+## Confirm or correct
+
+Send the lyrics back, one sung line per line, up to 20,000 characters, in UTF-8. Sending the heard text unchanged confirms it.
+
+```bash
+curl -X POST https://lyricalglobal.com/api/v1/jobs/$JOB_ID/lyrics \
+  -H "Authorization: Bearer $LYRICAL_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"text": "I woke up early\nThe light came through"}'
+```
+
+The answer is the job, now `making`. `409 lyrics_not_ready` means the words are not heard yet; `409 lyrics_not_awaited` means the job is past this step.
+
+## The wrong language?
+
+`language` is the language we heard, `language_code` its code (`null` for one we do not sing into), and `candidates` the languages we weighed, most likely first (`[]` when you gave `source_language`). If we heard the wrong one, ask us to listen again before you confirm:
+
+```bash
+curl -X POST https://lyricalglobal.com/api/v1/jobs/$JOB_ID/relisten \
+  -H "Authorization: Bearer $LYRICAL_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"language": "pt"}'
+```
+
+- The job goes back to `reading`, and in about a minute it is `awaiting_lyrics` again with the words heard in that language. You get `job.awaiting_lyrics` again.
+- `language` cannot be the `target_language` or the language we already heard.
+- A song can be heard 3 times at most (`429 relisten_limit`). Then correct the words and confirm.
+- Without a review, send `source_language` on the job if you know it: we then listen in that language from the start.

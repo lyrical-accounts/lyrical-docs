@@ -1,0 +1,33 @@
+---
+title: "Follow a song"
+description: "Its status, why it is waiting, and what to do next."
+---
+
+Take [webhooks](/webhooks), or read the job. Once a minute is plenty.
+
+```bash
+curl https://lyricalglobal.com/api/v1/jobs/$JOB_ID -H "Authorization: Bearer $LYRICAL_KEY"
+```
+
+| `status` | Means | You |
+|---|---|---|
+| `queued` | Waiting to start | Wait |
+| `reading` | We are splitting the recording and hearing the words | Wait |
+| `awaiting_lyrics` | Only with `review_lyrics: true`: the lyrics are ready to check | [Review them](/guides/review-lyrics) |
+| `making` | Writing, singing and finishing. `stage` names the step: `listening`, `writing`, `singing` or `finishing` | Wait |
+| `on_hold` | Held: `hold` says why | `id_check`: send `hold.verify_url` to the artist ([ID check](/guides/id-check)). `review`: wait |
+| `delivered` | Done. `files` lists the downloads | [Download](/guides/download) |
+| `failed` | We could not make it. Not billed | Send it again, or contact us |
+| `refused` | The recording cannot be used. Not billed | Read `error` |
+
+`delivered`, `failed` and `refused` are final. A song usually takes about 15 minutes after its lyrics are confirmed, longer for a long song or a busy queue: do not time a job out on your side.
+
+`version` is `null` until the song is delivered, then `0`. It goes up by one each time [changed lines](/guides/change-lines) are kept.
+
+## When a song is not made
+
+| `error.code` | Means | You |
+|---|---|---|
+| `same_language` | The recording is already in the target language | Send it again with another `target_language` |
+| `refused` | The recording cannot be used; `error.message` says why | Check the recording |
+| `failed` | Our side went wrong. Our team is told | Send it again with a new `Idempotency-Key` |

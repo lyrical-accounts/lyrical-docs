@@ -1,0 +1,3019 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "lyrical API",
+    "version": "1.2.0",
+    "summary": "A released song, sung in another language, in the original singer's voice.",
+    "description": "Upload a recording, choose a language, and download the finished song. This file describes every endpoint of `/api/v1`; the partner guide (docs/api/GUIDE.md) explains the flow. Start with a test key (`lyr_test_`): the sandbox runs every step for free and nothing is sung. A live key (`lyr_live_`) makes real songs, billed per delivered song and per line kept by an edit.\n\nEvery answer is JSON and carries an `X-Request-Id`. Retry `500` and `503` after a short wait, and `429` after `Retry-After`, with the same `Idempotency-Key`, except `429 relisten_limit`, which is final. Do not retry other `4xx` unchanged."
+  },
+  "servers": [
+    {
+      "url": "https://lyricalglobal.com/api/v1"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Languages",
+      "description": "The languages we sing into."
+    },
+    {
+      "name": "Uploads",
+      "description": "Send the recording."
+    },
+    {
+      "name": "Jobs",
+      "description": "Make a song and follow it."
+    },
+    {
+      "name": "Lyrics",
+      "description": "Check the heard lyrics (optional)."
+    },
+    {
+      "name": "Edits",
+      "description": "Change lines of a delivered song (optional)."
+    },
+    {
+      "name": "Usage",
+      "description": "A month's songs and what they come to."
+    }
+  ],
+  "paths": {
+    "/languages": {
+      "get": {
+        "operationId": "listLanguages",
+        "tags": [
+          "Languages"
+        ],
+        "summary": "The languages we sing into",
+        "description": "Every `target_language` a song can be sung into, by its code.",
+        "responses": {
+          "200": {
+            "description": "The languages.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LanguageList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/uploads": {
+      "post": {
+        "operationId": "createUpload",
+        "tags": [
+          "Uploads"
+        ],
+        "summary": "An upload link for one recording",
+        "description": "Ask for an upload link with the file's name and size, then `PUT` the file itself, as the whole request body, to `upload_url`, with its audio `Content-Type` and no `Authorization` header. The link works for 2 hours. Send one mixed recording (vocals and music together), not stems. One upload can make several languages: send one job per language with the same `upload_id`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadCreate"
+              },
+              "example": {
+                "filename": "master.flac",
+                "bytes": 48213004
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The upload link.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Upload"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body or a header is not right; `param` names the field.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "invalid_json": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_request",
+                        "message": "Send the body as JSON with Content-Type: application/json."
+                      }
+                    }
+                  },
+                  "bad_upload": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_request",
+                        "message": "Send { \"filename\", \"bytes\" }: Too small: expected number to be >0.",
+                        "param": "bytes"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "413": {
+            "description": "`file_too_large`: over 200 MB.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "file_too_large": {
+                    "value": {
+                      "error": {
+                        "code": "file_too_large",
+                        "message": "A recording may be 200 MB at most. FLAC is lossless and about half the size of WAV.",
+                        "param": "bytes"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "`unsupported_media_type`: not WAV, AIFF, FLAC, MP3, M4A or AAC, judged by the file name.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "unsupported_media_type": {
+                    "value": {
+                      "error": {
+                        "code": "unsupported_media_type",
+                        "message": "Send one mixed recording as .wav, .aiff, .aif, .flac, .mp3, .m4a, .aac.",
+                        "param": "filename"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/jobs": {
+      "post": {
+        "operationId": "createJob",
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Make a song",
+        "description": "One song from an upload, into one language. Send an `Idempotency-Key` so a retry never makes a second song: the same key and the same body again answers `200` with the same job and `Idempotent-Replayed: true`; the same key with a different body is `409 idempotency_conflict`. A key stays used for good: one key, one song.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobCreate"
+              },
+              "example": {
+                "upload_id": "8e63b47f-1567-446e-85bd-43fb794c4605",
+                "title": "Better Today",
+                "artist": "Elle",
+                "target_language": "es",
+                "external_ref": "order-1001"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The job this `Idempotency-Key` already made (a replay).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The new job.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body or a header is not right; `param` names the field.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "invalid_json": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_request",
+                        "message": "Send the body as JSON with Content-Type: application/json."
+                      }
+                    }
+                  },
+                  "bad_field": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_request",
+                        "message": "title: Too small: expected string to have >=1 characters.",
+                        "param": "title"
+                      }
+                    }
+                  },
+                  "bad_idempotency_key": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_request",
+                        "message": "Idempotency-Key must be 1 to 255 printable characters with no spaces.",
+                        "param": "Idempotency-Key"
+                      }
+                    }
+                  },
+                  "unknown_field": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_request",
+                        "message": "Unknown field: voice.",
+                        "param": "voice"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "402": {
+            "description": "`payment_required`: paying from prepaid credit (a lyrical studio account), and the credit left after the songs and edits already on their way does not cover this one. Buy credit (Account, then API), then send it again. Accounts invoiced under an agreement never get it.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "not_enough_credit": {
+                    "value": {
+                      "error": {
+                        "code": "payment_required",
+                        "message": "Not enough credit: $1.20 free, and this costs $5.00. Buy credit on your lyrical account (Account, API)."
+                      }
+                    }
+                  },
+                  "no_price": {
+                    "value": {
+                      "error": {
+                        "code": "payment_required",
+                        "message": "This account has no price set yet. Write to us and we will set it."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`upload_not_found`: nothing was `PUT` to that upload link yet, or the file was empty.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "upload_not_found": {
+                    "value": {
+                      "error": {
+                        "code": "upload_not_found",
+                        "message": "Nothing has been uploaded for that upload_id. PUT the file to its upload_url first.",
+                        "param": "upload_id"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`idempotency_conflict`: that `Idempotency-Key` was used for a different request.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "idempotency_conflict": {
+                    "value": {
+                      "error": {
+                        "code": "idempotency_conflict",
+                        "message": "That Idempotency-Key was already used with a different request. Use a new key for a new song.",
+                        "param": "Idempotency-Key"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`upload_expired`: the upload was deleted with its first song's files (30 days after delivery). Upload again.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "upload_expired": {
+                    "value": {
+                      "error": {
+                        "code": "upload_expired",
+                        "message": "That upload was deleted after its first song (file retention). Upload the recording again.",
+                        "param": "upload_id"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`file_too_large`: the uploaded file is over 200 MB.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "file_too_large": {
+                    "value": {
+                      "error": {
+                        "code": "file_too_large",
+                        "message": "A recording may be 200 MB at most.",
+                        "param": "upload_id"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`unsupported_language`: a language we do not sing into, an unknown `source_language`, the same language as the original.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "unsupported_language": {
+                    "value": {
+                      "error": {
+                        "code": "unsupported_language",
+                        "message": "We do not sing into \"xx\". GET /api/v1/languages lists the codes.",
+                        "param": "target_language"
+                      }
+                    }
+                  },
+                  "same_language": {
+                    "value": {
+                      "error": {
+                        "code": "unsupported_language",
+                        "message": "The song is already in that language. Choose another target_language.",
+                        "param": "target_language"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`, `too_many_jobs`. Wait for `Retry-After` seconds when it is sent.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "value": {
+                      "error": {
+                        "code": "rate_limited",
+                        "message": "This key is over its limit of 60 requests a minute. Try again in 12 seconds."
+                      }
+                    }
+                  },
+                  "too_many_jobs": {
+                    "value": {
+                      "error": {
+                        "code": "too_many_jobs",
+                        "message": "You have 5 songs being made, your limit. Send this one when one is done."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/jobs/{id}": {
+      "get": {
+        "operationId": "getJob",
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "A song's status and files",
+        "description": "The job as it is now. When `on_hold`, `hold` says why; for `id_check`, send `hold.verify_url` to the artist. Once `delivered`, `files` has fresh download links that last 24 hours. Polling? Once a minute is plenty; webhooks are better.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/JobId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The job.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "`job_not_found`: no job with that id on your account (or a job of the other kind of key).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "job_not_found": {
+                    "value": {
+                      "error": {
+                        "code": "job_not_found",
+                        "message": "No job with that id."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/jobs/{id}/lyrics": {
+      "get": {
+        "operationId": "getLyrics",
+        "tags": [
+          "Lyrics"
+        ],
+        "summary": "The heard lyrics",
+        "description": "The original words we heard, with timings, and the language we heard them in. Ready when the job is `awaiting_lyrics` (only with `review_lyrics: true`) or later.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/JobId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The heard lyrics.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lyrics"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "`job_not_found`: no job with that id on your account (or a job of the other kind of key).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "job_not_found": {
+                    "value": {
+                      "error": {
+                        "code": "job_not_found",
+                        "message": "No job with that id."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`lyrics_not_ready`: the words are not heard yet.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "lyrics_not_ready": {
+                    "value": {
+                      "error": {
+                        "code": "lyrics_not_ready",
+                        "message": "The words are not heard yet. They are ready when the job is awaiting_lyrics, or making."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "confirmLyrics",
+        "tags": [
+          "Lyrics"
+        ],
+        "summary": "Confirm or correct the lyrics",
+        "description": "Send the corrected original lyrics, one sung line per line, up to 20,000 characters, in UTF-8. Sending the heard text back unchanged confirms it as it is. The answer is the job, now `making`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/JobId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LyricsConfirm"
+              },
+              "example": {
+                "text": "I woke up early\nThe light came through"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The job, on its way.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body or a header is not right; `param` names the field.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "invalid_json": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_request",
+                        "message": "Send the body as JSON with Content-Type: application/json."
+                      }
+                    }
+                  },
+                  "no_text": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_request",
+                        "message": "Send the lyrics, one line a line.",
+                        "param": "text"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "`job_not_found`: no job with that id on your account (or a job of the other kind of key).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "job_not_found": {
+                    "value": {
+                      "error": {
+                        "code": "job_not_found",
+                        "message": "No job with that id."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`lyrics_not_awaited`: the job is not waiting for lyrics (not heard yet, or past this step).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "lyrics_not_awaited": {
+                    "value": {
+                      "error": {
+                        "code": "lyrics_not_awaited",
+                        "message": "This job is not waiting for its lyrics. Read the job to see where it is."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/jobs/{id}/relisten": {
+      "post": {
+        "operationId": "relistenLyrics",
+        "tags": [
+          "Lyrics"
+        ],
+        "summary": "Hear the song again in another language",
+        "description": "If we heard the words in the wrong language, ask us to listen again in the right one before you confirm. Only while the job is `awaiting_lyrics`. The answer is the job, back at `reading`; in about a minute it is `awaiting_lyrics` again with the words heard in that language, and you get `job.awaiting_lyrics` again. In the sandbox it is heard again at once. A song can be heard 3 times at most.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/JobId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Relisten"
+              },
+              "example": {
+                "language": "pt"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The job, being heard again.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body or a header is not right; `param` names the field.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "invalid_json": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_request",
+                        "message": "Send the body as JSON with Content-Type: application/json."
+                      }
+                    }
+                  },
+                  "already_heard": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_request",
+                        "message": "That is the language we heard the song in. Correct the words, or confirm them, instead.",
+                        "param": "language"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "`job_not_found`: no job with that id on your account (or a job of the other kind of key).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "job_not_found": {
+                    "value": {
+                      "error": {
+                        "code": "job_not_found",
+                        "message": "No job with that id."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`lyrics_not_awaited`: the job is not waiting for lyrics.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "lyrics_not_awaited": {
+                    "value": {
+                      "error": {
+                        "code": "lyrics_not_awaited",
+                        "message": "This job is not waiting for its lyrics, so it cannot be heard again. Read the job to see where it is."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`unsupported_language`: an unknown code, or the job's `target_language`.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "unsupported_language": {
+                    "value": {
+                      "error": {
+                        "code": "unsupported_language",
+                        "message": "\"xx\" is not a language code we know. GET /api/v1/languages lists the codes.",
+                        "param": "language"
+                      }
+                    }
+                  },
+                  "target_language": {
+                    "value": {
+                      "error": {
+                        "code": "unsupported_language",
+                        "message": "That is the language the song is being sung into. Choose the language the original is sung in.",
+                        "param": "language"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: wait for `Retry-After`. `relisten_limit`: the song has been heard 3 times; this is final, do not retry it. Correct the words and confirm them.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "value": {
+                      "error": {
+                        "code": "rate_limited",
+                        "message": "This key is over its limit of 60 requests a minute. Try again in 12 seconds."
+                      }
+                    }
+                  },
+                  "relisten_limit": {
+                    "value": {
+                      "error": {
+                        "code": "relisten_limit",
+                        "message": "This song has been heard 3 times, the most it can be. Correct the words and confirm them."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/jobs/{id}/edits": {
+      "post": {
+        "operationId": "createEdit",
+        "tags": [
+          "Edits"
+        ],
+        "summary": "Change lines of a delivered song",
+        "description": "New words for chosen lines, the same words sung again, or a line put back as first delivered. Only those lines are sung again; everything else stays exactly as delivered. Follow it by reading the edit, or wait for `job.edited`. Send an `Idempotency-Key`: the same key and the same edit again answers `200` with the edit already made and `Idempotent-Replayed: true`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/JobId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditCreate"
+              },
+              "example": {
+                "lines": [
+                  {
+                    "idx": 3,
+                    "text": "Me levanté con el sol"
+                  },
+                  {
+                    "idx": 7
+                  },
+                  {
+                    "idx": 9,
+                    "restore": true
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The edit this `Idempotency-Key` already made (a replay).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Edit"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The new edit.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Edit"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body or a header is not right; `param` names the field.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "invalid_json": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_request",
+                        "message": "Send the body as JSON with Content-Type: application/json."
+                      }
+                    }
+                  },
+                  "text_and_restore": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_request",
+                        "message": "Send text or restore for a line, not both.",
+                        "param": "lines.0.restore"
+                      }
+                    }
+                  },
+                  "bad_idempotency_key": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_request",
+                        "message": "Idempotency-Key must be 1 to 255 printable characters with no spaces.",
+                        "param": "Idempotency-Key"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "402": {
+            "description": "`payment_required`: paying from prepaid credit (a lyrical studio account), and the credit left after the songs and edits already on their way does not cover this one. Buy credit (Account, then API), then send it again. Accounts invoiced under an agreement never get it.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "not_enough_credit": {
+                    "value": {
+                      "error": {
+                        "code": "payment_required",
+                        "message": "Not enough credit: $1.20 free, and this costs $5.00. Buy credit on your lyrical account (Account, API)."
+                      }
+                    }
+                  },
+                  "no_price": {
+                    "value": {
+                      "error": {
+                        "code": "payment_required",
+                        "message": "This account has no price set yet. Write to us and we will set it."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`job_not_found`: no job with that id on your account (or a job of the other kind of key).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "job_not_found": {
+                    "value": {
+                      "error": {
+                        "code": "job_not_found",
+                        "message": "No job with that id."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`idempotency_conflict`, `job_not_delivered`, `edit_in_progress` (one edit per song at a time), or `line_takes_full` (a line can be sung four times, the first delivery counted).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "idempotency_conflict": {
+                    "value": {
+                      "error": {
+                        "code": "idempotency_conflict",
+                        "message": "That Idempotency-Key was already used with a different edit. Use a new key for a new edit.",
+                        "param": "Idempotency-Key"
+                      }
+                    }
+                  },
+                  "job_not_delivered": {
+                    "value": {
+                      "error": {
+                        "code": "job_not_delivered",
+                        "message": "Lines can be changed once the song is delivered."
+                      }
+                    }
+                  },
+                  "edit_in_progress": {
+                    "value": {
+                      "error": {
+                        "code": "edit_in_progress",
+                        "message": "This song has an edit on its way. Send the next one when it is done."
+                      }
+                    }
+                  },
+                  "line_takes_full": {
+                    "value": {
+                      "error": {
+                        "code": "line_takes_full",
+                        "message": "Line 3 has been sung 4 times, the most a line can be. Restore it, or keep it as it is.",
+                        "param": "lines.0.idx"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`edit_window_closed`: more than 30 days since delivery.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "edit_window_closed": {
+                    "value": {
+                      "error": {
+                        "code": "edit_window_closed",
+                        "message": "This song can no longer be changed: lines can be changed for 30 days after delivery. Send the recording again to make a new song."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`line_not_found`: the song has no line with that `idx`. `line_not_changed`: a line to restore is already as first delivered.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "line_not_found": {
+                    "value": {
+                      "error": {
+                        "code": "line_not_found",
+                        "message": "This song has no line 42. Its lines are in the lyrics file (lines.json), each with its idx.",
+                        "param": "lines.0.idx"
+                      }
+                    }
+                  },
+                  "line_not_changed": {
+                    "value": {
+                      "error": {
+                        "code": "line_not_changed",
+                        "message": "Line 9 is as first delivered: there is nothing to restore.",
+                        "param": "lines.2.restore"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`, `too_many_edits`. Wait for `Retry-After` seconds when it is sent.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "rate_limited": {
+                    "value": {
+                      "error": {
+                        "code": "rate_limited",
+                        "message": "This key is over its limit of 60 requests a minute. Try again in 12 seconds."
+                      }
+                    }
+                  },
+                  "too_many_edits": {
+                    "value": {
+                      "error": {
+                        "code": "too_many_edits",
+                        "message": "You have 5 edits on their way, your limit. Send this one when one is done."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "get": {
+        "operationId": "listEdits",
+        "tags": [
+          "Edits"
+        ],
+        "summary": "A song's edits",
+        "description": "The song's edits, newest first (100 at most).",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/JobId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The edits.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "`job_not_found`: no job with that id on your account (or a job of the other kind of key).",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "job_not_found": {
+                    "value": {
+                      "error": {
+                        "code": "job_not_found",
+                        "message": "No job with that id."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/jobs/{id}/edits/{edit_id}": {
+      "get": {
+        "operationId": "getEdit",
+        "tags": [
+          "Edits"
+        ],
+        "summary": "One edit and how each line ended",
+        "description": "The edit as it is now: `done` once every line has ended. Read each line's `status` and `reason`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/JobId"
+          },
+          {
+            "$ref": "#/components/parameters/EditId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The edit.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Edit"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "`job_not_found`: no job with that id. `edit_not_found`: no edit with that id on that job.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "job_not_found": {
+                    "value": {
+                      "error": {
+                        "code": "job_not_found",
+                        "message": "No job with that id."
+                      }
+                    }
+                  },
+                  "edit_not_found": {
+                    "value": {
+                      "error": {
+                        "code": "edit_not_found",
+                        "message": "No edit with that id on this job."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/usage": {
+      "get": {
+        "operationId": "getUsage",
+        "tags": [
+          "Usage"
+        ],
+        "summary": "A month's songs and changed lines, and what they come to",
+        "description": "Your songs and what they come to, for a month (UTC). Leave out `month` for this one. A live key reads your live songs; a test key reads the sandbox.",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "description": "The month, `YYYY-MM`, in UTC. Leave it out for this month.",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "examples": [
+                "2026-12"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The month's usage.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: `month` is not in the form `2026-12`.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "bad_month": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_request",
+                        "message": "month must look like 2026-12.",
+                        "param": "month"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {
+    "job.on_hold": {
+      "post": {
+        "summary": "job.on_hold",
+        "description": "The song is held: `job.hold` says why. For `id_check`, send `job.hold.verify_url` to the artist; once they are verified you get `job.awaiting_lyrics` (with `review_lyrics: true`) or the song goes on to `making`. We `POST` it to your HTTPS address. Answer any `2xx` within 10 seconds; anything else, a timeout or a redirect is a miss, and we try again after 1, 5, 15 and 30 minutes, then 1, 2 and 4 hours, and every 4 hours after that, for 24 hours. Events can arrive out of order: go by `job.status`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LyricalSignature"
+          },
+          {
+            "$ref": "#/components/parameters/LyricalEventId"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/WebhookEvent"
+        },
+        "responses": {
+          "2XX": {
+            "description": "Received. Do the work after you answer."
+          }
+        },
+        "security": []
+      }
+    },
+    "job.awaiting_lyrics": {
+      "post": {
+        "summary": "job.awaiting_lyrics",
+        "description": "The lyrics are ready to check (only with `review_lyrics: true`). We `POST` it to your HTTPS address. Answer any `2xx` within 10 seconds; anything else, a timeout or a redirect is a miss, and we try again after 1, 5, 15 and 30 minutes, then 1, 2 and 4 hours, and every 4 hours after that, for 24 hours. Events can arrive out of order: go by `job.status`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LyricalSignature"
+          },
+          {
+            "$ref": "#/components/parameters/LyricalEventId"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/WebhookEvent"
+        },
+        "responses": {
+          "2XX": {
+            "description": "Received. Do the work after you answer."
+          }
+        },
+        "security": []
+      }
+    },
+    "job.delivered": {
+      "post": {
+        "summary": "job.delivered",
+        "description": "The files are ready. We `POST` it to your HTTPS address. Answer any `2xx` within 10 seconds; anything else, a timeout or a redirect is a miss, and we try again after 1, 5, 15 and 30 minutes, then 1, 2 and 4 hours, and every 4 hours after that, for 24 hours. Events can arrive out of order: go by `job.status`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LyricalSignature"
+          },
+          {
+            "$ref": "#/components/parameters/LyricalEventId"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/WebhookEvent"
+        },
+        "responses": {
+          "2XX": {
+            "description": "Received. Do the work after you answer."
+          }
+        },
+        "security": []
+      }
+    },
+    "job.failed": {
+      "post": {
+        "summary": "job.failed",
+        "description": "We could not make the song. Not billed. We `POST` it to your HTTPS address. Answer any `2xx` within 10 seconds; anything else, a timeout or a redirect is a miss, and we try again after 1, 5, 15 and 30 minutes, then 1, 2 and 4 hours, and every 4 hours after that, for 24 hours. Events can arrive out of order: go by `job.status`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LyricalSignature"
+          },
+          {
+            "$ref": "#/components/parameters/LyricalEventId"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/WebhookEvent"
+        },
+        "responses": {
+          "2XX": {
+            "description": "Received. Do the work after you answer."
+          }
+        },
+        "security": []
+      }
+    },
+    "job.refused": {
+      "post": {
+        "summary": "job.refused",
+        "description": "The recording cannot be used. Not billed. We `POST` it to your HTTPS address. Answer any `2xx` within 10 seconds; anything else, a timeout or a redirect is a miss, and we try again after 1, 5, 15 and 30 minutes, then 1, 2 and 4 hours, and every 4 hours after that, for 24 hours. Events can arrive out of order: go by `job.status`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LyricalSignature"
+          },
+          {
+            "$ref": "#/components/parameters/LyricalEventId"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/WebhookEvent"
+        },
+        "responses": {
+          "2XX": {
+            "description": "Received. Do the work after you answer."
+          }
+        },
+        "security": []
+      }
+    },
+    "job.edited": {
+      "post": {
+        "summary": "job.edited",
+        "description": "A delivered song's lines changed: your edit has ended, or our own check replaced a line. `job` has the new files, and `edit` the edit. We `POST` it to your HTTPS address. Answer any `2xx` within 10 seconds; anything else, a timeout or a redirect is a miss, and we try again after 1, 5, 15 and 30 minutes, then 1, 2 and 4 hours, and every 4 hours after that, for 24 hours. Events can arrive out of order: go by `job.status`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LyricalSignature"
+          },
+          {
+            "$ref": "#/components/parameters/LyricalEventId"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/WebhookEvent"
+        },
+        "responses": {
+          "2XX": {
+            "description": "Received. Do the work after you answer."
+          }
+        },
+        "security": []
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "lyr_live_... or lyr_test_...",
+        "description": "Your API key. A test key (`lyr_test_`) runs the sandbox: free, nothing is sung. A live key (`lyr_live_`) makes real songs, billed per delivered song: invoiced monthly under an agreement, or paid from prepaid credit on a lyrical studio account."
+      }
+    },
+    "parameters": {
+      "JobId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "The job's id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "EditId": {
+        "name": "edit_id",
+        "in": "path",
+        "required": true,
+        "description": "The edit's id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "Up to 255 printable characters, no spaces. Send one so a retry never makes a second song or edit. One key, one request, for good.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[\\x21-\\x7e]{1,255}$"
+        }
+      },
+      "LyricalSignature": {
+        "name": "Lyrical-Signature",
+        "in": "header",
+        "required": true,
+        "description": "t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with your webhook secret>. Check it on the raw body before you parse it, and refuse one more than 5 minutes old.",
+        "schema": {
+          "type": "string",
+          "pattern": "^t=\\d+,v1=[0-9a-f]{64}$"
+        }
+      },
+      "LyricalEventId": {
+        "name": "Lyrical-Event-Id",
+        "in": "header",
+        "required": true,
+        "description": "The `event_id`.",
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    "headers": {
+      "X-Request-Id": {
+        "description": "Quote it to us if a request went wrong.",
+        "schema": {
+          "type": "string",
+          "examples": [
+            "req_3f9c2a71b0d44e2c9a51e8d07c6b2f10"
+          ]
+        }
+      },
+      "Idempotent-Replayed": {
+        "description": "`true` when the answer is the one an earlier request with the same `Idempotency-Key` got.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "true"
+          ]
+        }
+      },
+      "Retry-After": {
+        "description": "Seconds to wait before you send the same request again.",
+        "schema": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "requestBodies": {
+      "WebhookEvent": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WebhookEvent"
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "`unauthorized`: no key, a wrong key, a revoked key, or a disabled account.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "unauthorized": {
+                "value": {
+                  "error": {
+                    "code": "unauthorized",
+                    "message": "Send your API key as Authorization: Bearer lyr_live_..."
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "RateLimited": {
+        "description": "`rate_limited`: over your requests a minute. Wait for `Retry-After`.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          },
+          "Retry-After": {
+            "$ref": "#/components/headers/Retry-After"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "rate_limited": {
+                "value": {
+                  "error": {
+                    "code": "rate_limited",
+                    "message": "This key is over its limit of 60 requests a minute. Try again in 12 seconds."
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "InternalError": {
+        "description": "`internal_error`: our fault. Try again; quote the `X-Request-Id` if it keeps happening.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "internal_error": {
+                "value": {
+                  "error": {
+                    "code": "internal_error",
+                    "message": "Something went wrong on our side. Try again; quote the request id if it keeps happening."
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "ServiceUnavailable": {
+        "description": "`service_unavailable`: busy for a moment. Try again shortly.",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "service_unavailable": {
+                "value": {
+                  "error": {
+                    "code": "service_unavailable",
+                    "message": "lyrical is busy right now. Try again in a moment."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Language": {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "endonym"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The code to send, in lower case.",
+            "examples": [
+              "es"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "The language's English name.",
+            "examples": [
+              "Spanish"
+            ]
+          },
+          "endonym": {
+            "type": "string",
+            "description": "The language's own name for itself.",
+            "examples": [
+              "Español"
+            ]
+          }
+        }
+      },
+      "LanguageList": {
+        "type": "object",
+        "required": [
+          "object",
+          "data"
+        ],
+        "properties": {
+          "object": {
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Language"
+            }
+          }
+        }
+      },
+      "UploadCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "filename",
+          "bytes"
+        ],
+        "properties": {
+          "filename": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "The file's name. Its extension says what it is: .wav, .aiff, .aif, .flac, .mp3, .m4a or .aac.",
+            "examples": [
+              "master.flac"
+            ]
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200000000,
+            "description": "The file's size in bytes, up to 200 MB."
+          }
+        }
+      },
+      "Upload": {
+        "type": "object",
+        "required": [
+          "id",
+          "object",
+          "upload_url",
+          "method",
+          "max_bytes",
+          "expires_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The `upload_id` to make songs from."
+          },
+          "object": {
+            "const": "upload"
+          },
+          "upload_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "`PUT` the file here, as the whole body, with no `Authorization` header."
+          },
+          "method": {
+            "const": "PUT"
+          },
+          "max_bytes": {
+            "type": "integer",
+            "examples": [
+              200000000
+            ]
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The link works until then: 2 hours."
+          }
+        }
+      },
+      "JobCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "upload_id",
+          "title",
+          "artist",
+          "target_language"
+        ],
+        "properties": {
+          "upload_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "From `POST /uploads`, after the file was `PUT`."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "artist": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The singer."
+          },
+          "target_language": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8,
+            "description": "A code from `GET /languages`.",
+            "examples": [
+              "es"
+            ]
+          },
+          "source_language": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The original's language. Leave it out and we hear it from the recording."
+          },
+          "review_lyrics": {
+            "type": "boolean",
+            "description": "`true` to check the heard lyrics before the song is made. Left out, your account's setting applies (normally `false`)."
+          },
+          "external_ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your own reference. Returned on the job and in webhooks."
+          }
+        }
+      },
+      "JobStatus": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "reading",
+          "awaiting_lyrics",
+          "making",
+          "on_hold",
+          "delivered",
+          "failed",
+          "refused"
+        ],
+        "description": "`queued`: waiting to start. `reading`: splitting the recording and hearing the words. `awaiting_lyrics`: the lyrics are ready to check (only with `review_lyrics: true`). `making`: writing, singing and finishing. `on_hold`: held, and `hold` on the job says why. `delivered`: done. `failed`: we could not make it, not billed. `refused`: the recording cannot be used, not billed. `delivered`, `failed` and `refused` are final."
+      },
+      "JobError": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "same_language",
+              "refused",
+              "failed"
+            ],
+            "description": "`same_language`: the recording is already in the target language. `refused`: the recording cannot be used. `failed`: our side went wrong."
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "File": {
+        "type": "object",
+        "required": [
+          "kind",
+          "filename",
+          "bytes",
+          "url",
+          "expires_at"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "audio",
+              "lyrics",
+              "package"
+            ],
+            "description": "`audio`: the finished song, 320 kbps MP3. `lyrics`: every sung line, before and after, with timings (`lines.json`). `package`: a 24-bit WAV and an MP3, the new vocal alone, the instrumental alone and a lyric sheet."
+          },
+          "filename": {
+            "type": "string",
+            "description": "The name to save it under: the song's title and the language it is sung in, `<title>_<language>.mp3` for the audio and `<title>_<language>.zip` for the package. The lyrics are `lines.json`.",
+            "examples": [
+              "Better Today_es.mp3"
+            ]
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "A download link. No `Authorization` header. It saves the file under `filename`."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The link lasts 24 hours. Read the job again for a fresh one."
+          }
+        }
+      },
+      "Hold": {
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "reason",
+              "verify_url"
+            ],
+            "properties": {
+              "reason": {
+                "const": "id_check"
+              },
+              "verify_url": {
+                "type": "string",
+                "format": "uri",
+                "description": "The artist's ID check link: send it to the artist. Once they are verified the song goes on by itself."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "reason",
+              "verify_url"
+            ],
+            "properties": {
+              "reason": {
+                "const": "review"
+              },
+              "verify_url": {
+                "type": "null"
+              }
+            }
+          }
+        ],
+        "description": "Why an `on_hold` song waits. `id_check`: the recording matches a released one, and the artist confirms it is theirs through `verify_url`. `review`: our team is checking; nothing for you to do."
+      },
+      "Job": {
+        "type": "object",
+        "required": [
+          "id",
+          "object",
+          "status",
+          "stage",
+          "title",
+          "artist",
+          "source_language",
+          "target_language",
+          "review_lyrics",
+          "external_ref",
+          "sandbox",
+          "created_at",
+          "delivered_at",
+          "error",
+          "files",
+          "version",
+          "hold"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "object": {
+            "const": "job"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "While `making`, the step, for example `listening`, `writing`, `singing` or `finishing`. Otherwise null. New steps can be added."
+          },
+          "title": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "string"
+          },
+          "source_language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The original's language code, or null when it is heard from the recording."
+          },
+          "target_language": {
+            "type": "string"
+          },
+          "review_lyrics": {
+            "type": "boolean"
+          },
+          "external_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sandbox": {
+            "type": "boolean",
+            "description": "Made with a test key: never sung, never billed, sample files."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobError"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the song was not made, when it was `failed` or `refused`."
+          },
+          "files": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/File"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null until delivered. An empty list once the files are deleted, 30 days after delivery."
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null until delivered, then 0. One more for each change kept by an edit."
+          },
+          "hold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Hold"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null unless the song is `on_hold`; then why it waits."
+          }
+        }
+      },
+      "LyricsConfirm": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 20000,
+            "description": "The original lyrics, one sung line per line, in UTF-8."
+          }
+        }
+      },
+      "Relisten": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "language"
+        ],
+        "properties": {
+          "language": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8,
+            "description": "The language the original is sung in: a code from `GET /languages`. Not the `target_language`, and not the language we already heard.",
+            "examples": [
+              "pt"
+            ]
+          }
+        }
+      },
+      "LanguageCandidate": {
+        "type": "object",
+        "required": [
+          "language_code",
+          "name",
+          "confidence"
+        ],
+        "properties": {
+          "language_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its code, or null for a language we do not sing into."
+          },
+          "name": {
+            "type": "string",
+            "examples": [
+              "English"
+            ]
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "How sure we were, from 0 to 1."
+          }
+        }
+      },
+      "HeardLine": {
+        "type": "object",
+        "required": [
+          "index",
+          "text",
+          "start_s",
+          "end_s"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The line's place, counted from 1."
+          },
+          "text": {
+            "type": "string"
+          },
+          "start_s": {
+            "type": "number",
+            "description": "Seconds from the start of the song."
+          },
+          "end_s": {
+            "type": "number"
+          }
+        }
+      },
+      "Lyrics": {
+        "type": "object",
+        "required": [
+          "object",
+          "job_id",
+          "language",
+          "language_code",
+          "candidates",
+          "heard",
+          "confirmed"
+        ],
+        "properties": {
+          "object": {
+            "const": "lyrics"
+          },
+          "job_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "language": {
+            "type": "string",
+            "description": "The language we heard the words in, by name.",
+            "examples": [
+              "English"
+            ]
+          },
+          "language_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its code, or null for a language we do not sing into.",
+            "examples": [
+              "en"
+            ]
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LanguageCandidate"
+            },
+            "description": "The languages we weighed, most likely first (up to three). Empty when you gave `source_language`."
+          },
+          "heard": {
+            "type": "object",
+            "required": [
+              "text",
+              "lines"
+            ],
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/HeardLine"
+                }
+              }
+            }
+          },
+          "confirmed": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "text",
+                  "confirmed_at"
+                ],
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  },
+                  "confirmed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The lyrics the song is sung from, once confirmed (by you, or by us)."
+          }
+        }
+      },
+      "EditRequestLine": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "idx"
+        ],
+        "properties": {
+          "idx": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The line's `idx` from `lines.json`."
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "New words. Leave out to sing the line again with the same words."
+          },
+          "restore": {
+            "type": "boolean",
+            "description": "`true` puts the line back as first delivered. Nothing is sung. Not with `text`."
+          }
+        }
+      },
+      "EditCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lines"
+        ],
+        "properties": {
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/EditRequestLine"
+            },
+            "description": "Each line once."
+          },
+          "keep": {
+            "type": "string",
+            "enum": [
+              "if_passes",
+              "always"
+            ],
+            "default": "if_passes",
+            "description": "`if_passes`: a line goes into the song only if it passes our check. `always`: every sung line goes in, and is billed."
+          }
+        }
+      },
+      "EditLine": {
+        "type": "object",
+        "required": [
+          "idx",
+          "text",
+          "restore",
+          "status",
+          "reason",
+          "preview_url"
+        ],
+        "properties": {
+          "idx": {
+            "type": "integer"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "restore": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "singing",
+              "kept",
+              "not_kept",
+              "failed"
+            ],
+            "description": "`kept`: the new line is in the song (billed; a restored line is free). `not_kept`: sung, but it did not pass our check, not billed. `failed`: our fault, not billed."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "unclear",
+                  "off_pitch",
+                  "quiet"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What our check found: on `not_kept`, and on a line kept with `keep: always`."
+          },
+          "preview_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The new line alone with a second of the song either side, for 24 hours."
+          }
+        }
+      },
+      "Edit": {
+        "type": "object",
+        "required": [
+          "id",
+          "object",
+          "job_id",
+          "status",
+          "sandbox",
+          "keep",
+          "song_version",
+          "created_at",
+          "finished_at",
+          "lines"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "object": {
+            "const": "edit"
+          },
+          "job_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "singing",
+              "done",
+              "failed"
+            ],
+            "description": "`done`: every line has ended; read each line for how. `failed`: every line failed on our side; nothing changed and nothing is billed."
+          },
+          "sandbox": {
+            "type": "boolean"
+          },
+          "keep": {
+            "type": "string",
+            "enum": [
+              "if_passes",
+              "always"
+            ]
+          },
+          "song_version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version the edit left the song at; null until it ends."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EditLine"
+            }
+          }
+        }
+      },
+      "EditList": {
+        "type": "object",
+        "required": [
+          "object",
+          "data"
+        ],
+        "properties": {
+          "object": {
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Edit"
+            }
+          }
+        }
+      },
+      "Usage": {
+        "type": "object",
+        "required": [
+          "object",
+          "month",
+          "sandbox",
+          "songs",
+          "delivered",
+          "not_made",
+          "in_progress",
+          "edits",
+          "lines_edited",
+          "amount_due",
+          "prepaid"
+        ],
+        "properties": {
+          "object": {
+            "const": "usage"
+          },
+          "month": {
+            "type": "string",
+            "examples": [
+              "2026-12"
+            ]
+          },
+          "sandbox": {
+            "type": "boolean"
+          },
+          "songs": {
+            "type": "integer"
+          },
+          "delivered": {
+            "type": "integer",
+            "description": "Counted in the month they were delivered."
+          },
+          "not_made": {
+            "type": "integer",
+            "description": "Failed or refused. Not billed."
+          },
+          "in_progress": {
+            "type": "integer"
+          },
+          "edits": {
+            "type": "integer",
+            "description": "Line edits that ended in the month."
+          },
+          "lines_edited": {
+            "type": "integer",
+            "description": "The lines those edits kept."
+          },
+          "amount_due": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "cents",
+                  "currency"
+                ],
+                "properties": {
+                  "cents": {
+                    "type": "integer"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "examples": [
+                      "usd"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The delivered songs and the kept lines, each at the price agreed when it was made. Null until both prices are agreed, and always null in the sandbox."
+          },
+          "prepaid": {
+            "type": "boolean",
+            "description": "True when this account pays from prepaid credit (a lyrical studio account): each delivered song and kept line is taken from the credit, never invoiced. False under an agreement, invoiced monthly."
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "description": "Every error looks like this. Branch on `code`; `message` is for people and may change. Every code and its HTTP status is in `x-error-codes`.",
+        "x-error-codes": {
+          "invalid_request": 400,
+          "unauthorized": 401,
+          "payment_required": 402,
+          "forbidden": 403,
+          "not_found": 404,
+          "job_not_found": 404,
+          "upload_not_found": 404,
+          "edit_not_found": 404,
+          "idempotency_conflict": 409,
+          "lyrics_not_ready": 409,
+          "lyrics_not_awaited": 409,
+          "job_not_delivered": 409,
+          "edit_in_progress": 409,
+          "line_takes_full": 409,
+          "upload_expired": 410,
+          "edit_window_closed": 410,
+          "file_too_large": 413,
+          "unsupported_media_type": 415,
+          "unsupported_language": 422,
+          "line_not_found": 422,
+          "line_not_changed": 422,
+          "rate_limited": 429,
+          "too_many_jobs": 429,
+          "too_many_edits": 429,
+          "relisten_limit": 429,
+          "internal_error": 500,
+          "service_unavailable": 503
+        },
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": "A stable code. New codes can be added: handle one you do not know by its HTTP status.",
+                "examples": [
+                  "unsupported_language"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "param": {
+                "type": "string",
+                "description": "The field or header at fault, when there is one."
+              }
+            }
+          }
+        }
+      },
+      "WebhookEvent": {
+        "type": "object",
+        "required": [
+          "event_id",
+          "object",
+          "type",
+          "created_at",
+          "job"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "pattern": "^evt_",
+            "description": "The same event can arrive twice: keep the ids you have handled and skip repeats."
+          },
+          "object": {
+            "const": "event"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "job.on_hold",
+              "job.awaiting_lyrics",
+              "job.delivered",
+              "job.failed",
+              "job.refused",
+              "job.edited"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "job": {
+            "$ref": "#/components/schemas/Job",
+            "description": "The job as `GET /jobs/{id}` shows it when we send, files included."
+          },
+          "edit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Edit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "On `job.edited` only: your edit as `GET /jobs/{id}/edits/{edit_id}` shows it, or null when our own check changed a line."
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,44 @@
+---
+title: "Download the files"
+description: "What a delivered song comes with, and how long the links and files last."
+---
+
+```json
+"files": [
+  { "kind": "lyrics", "filename": "lines.json", "bytes": 8123, "url": "https://...", "expires_at": "2026-12-19T09:00:00Z" },
+  { "kind": "audio", "filename": "Better Today_es.mp3", "bytes": 7310452, "url": "https://...", "expires_at": "2026-12-19T09:00:00Z" },
+  { "kind": "package", "filename": "Better Today_es.zip", "bytes": 151200331, "url": "https://...", "expires_at": "2026-12-19T09:00:00Z" }
+]
+```
+
+| `kind` | File | Inside |
+|---|---|---|
+| `audio` | `<title>_<language>.mp3` | The finished song, 320 kbps MP3 |
+| `lyrics` | `lines.json` | Every sung line, before and after, with timings |
+| `package` | `<title>_<language>.zip` | The song as a 24-bit WAV and an MP3, the new vocal alone (WAV), the instrumental alone (WAV), and a lyric sheet |
+
+- **Each link saves the file under its `filename`.** Characters a file system refuses (such as `/` and `:`) become spaces.
+- **Links last 24 hours.** Read the job again for fresh links. A file link needs no API key.
+- **Files are deleted 30 days after delivery.** After that `files` is empty. Download and keep what you need.
+- Rarely, a song is delivered without its package. The MP3 and the lyrics are always there. Tell us and we will look.
+
+## lines.json
+
+```json
+{
+  "version": 1,
+  "lines": [
+    {
+      "idx": 0,
+      "section": "Verse 1",
+      "source": "I woke up early",
+      "target": "Me desperté temprano",
+      "start_s": 12.4,
+      "end_s": 15.1,
+      "flags": []
+    }
+  ]
+}
+```
+
+`source` is the original line and `target` the sung line. `section` is a label such as `Verse 1` or `Chorus`. Times are seconds from the start of the song.

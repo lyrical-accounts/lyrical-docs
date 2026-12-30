@@ -1,0 +1,30 @@
+---
+title: "The artist's ID check"
+description: "When a recording matches a released one, its artist confirms it is theirs."
+---
+
+Under an agreement where you hold the rights to each recording, songs are not held. Without one, a recording that matches a released recording is held until its artist confirms it is theirs.
+
+The job shows `on_hold` with:
+
+```json
+"hold": { "reason": "id_check", "verify_url": "https://lyricalglobal.com/verify/..." }
+```
+
+and you get a `job.on_hold` [webhook](/webhooks).
+
+<Steps>
+  <Step title="Send the link to the artist">
+    By email, text or in your app. Opening it starts nothing: only the artist's press of **Verify my ID** does, so a link preview never uses it up.
+  </Step>
+  <Step title="The artist verifies once">
+    A photo of an ID and a selfie, about two minutes.
+  </Step>
+  <Step title="The song goes on by itself">
+    You get `job.awaiting_lyrics` if you review lyrics; otherwise the song is made and delivered as usual.
+  </Step>
+</Steps>
+
+- If the ID is not the release's artist, the song ends `refused`, not billed.
+- Once an artist is verified, their later songs on your account are not held again.
+- `hold.reason` `review` means our team is checking something: nothing for you to do.

@@ -1,0 +1,40 @@
+---
+title: "Errors"
+description: "Every error has a stable code to branch on."
+---
+
+```json
+{ "error": { "code": "unsupported_language", "message": "We do not sing into \"xx\". GET /api/v1/languages lists the codes.", "param": "target_language" } }
+```
+
+The `message` is for people and may change. `param` names the field at fault, when there is one.
+
+| HTTP | `code` | Means |
+|---|---|---|
+| 400 | `invalid_request` | The body or a header is not right; `param` says which |
+| 401 | `unauthorized` | No key, a wrong key, a revoked key, or a disabled account |
+| 402 | `payment_required` | Prepaid credit: not enough for this song or change and the ones on their way |
+| 404 | `job_not_found` | No job with that id on your account |
+| 404 | `upload_not_found` | Nothing was sent to that upload link yet, or the file was empty |
+| 404 | `edit_not_found` | No change with that id on that job |
+| 409 | `idempotency_conflict` | That `Idempotency-Key` was used for a different request |
+| 409 | `lyrics_not_ready` | The words are not heard yet |
+| 409 | `lyrics_not_awaited` | The job is not waiting for lyrics |
+| 409 | `job_not_delivered` | Lines can be changed once the song is delivered |
+| 409 | `edit_in_progress` | The song has a change on its way |
+| 409 | `line_takes_full` | That line has been sung four times. Restore it or keep it |
+| 410 | `upload_expired` | The upload was deleted with its first song's files. Upload again |
+| 410 | `edit_window_closed` | More than 30 days since delivery |
+| 413 | `file_too_large` | Over 200 MB |
+| 415 | `unsupported_media_type` | Not WAV, AIFF, FLAC, MP3 or M4A |
+| 422 | `unsupported_language` | A language we do not sing into, or the same as the original |
+| 422 | `line_not_found` | The song has no line with that `idx` |
+| 422 | `line_not_changed` | That line is as first delivered: nothing to restore |
+| 429 | `rate_limited` | Over your requests a minute. Wait for `Retry-After` |
+| 429 | `too_many_jobs` | Too many songs being made at once |
+| 429 | `too_many_edits` | Too many line changes open at once |
+| 429 | `relisten_limit` | Heard 3 times already. Correct the words and confirm. Do not retry |
+| 500 | `internal_error` | Our fault. Try again; quote the `X-Request-Id` if it keeps happening |
+| 503 | `service_unavailable` | Busy for a moment. Try again shortly |
+
+Retry `500` and `503` after a short wait, and `429` after `Retry-After`, with the same `Idempotency-Key`. Do not retry other `4xx` unchanged.

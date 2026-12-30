@@ -1,0 +1,39 @@
+---
+title: "Keys and requests"
+description: "Test and live keys, the headers every request carries, and retrying safely."
+---
+
+## Your keys
+
+| Key | What it does | Keep it |
+|---|---|---|
+| Test, `lyr_test_...` | Runs the whole API in the [sandbox](/sandbox): nothing is sung or billed | Secret. Shown once. Start here |
+| Live, `lyr_live_...` | Makes real songs, billed per delivered song | Secret, on your servers only. Shown once |
+| Webhook secret, `whsec_...` | Proves a [webhook](/webhooks) came from us | Secret. Sent once you give us an HTTPS address |
+
+The API is for companies we approve. Once approved, you make test keys yourself in [lyrical studio](https://lyricalglobal.com/studio/account/api) (Account, then API). We agree your price with you and set up your live key. If a key leaks, revoke it there or ask us, and make another.
+
+A test key sees only sandbox songs, and a live key only live ones.
+
+## Every request
+
+```bash
+curl https://lyricalglobal.com/api/v1/jobs/$JOB_ID \
+  -H "Authorization: Bearer $LYRICAL_KEY"
+```
+
+- `Authorization: Bearer <key>` on every request.
+- JSON in and out: send `Content-Type: application/json` with a body.
+- Every answer carries `X-Request-Id`. Quote it when you ask us about a request.
+
+## Retry without doubling
+
+Send an `Idempotency-Key` (up to 255 printable characters, no spaces) when you make a song or change lines:
+
+| You send | You get |
+|---|---|
+| A new key | A new song, `202` |
+| The same key and the same body again | The same song, `200`, with `Idempotent-Replayed: true` |
+| The same key with a different body | `409 idempotency_conflict`. Use a new key for a new song |
+
+A key stays used for good: one key, one song. Retry `500` and `503` after a short wait, and `429` after `Retry-After`, with the same key. Do not retry other `4xx` unchanged. See [Errors](/errors).

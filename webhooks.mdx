@@ -1,0 +1,77 @@
+---
+title: "Webhooks"
+description: "We tell your servers when a song needs you or is finished. Signed and retried."
+---
+
+Give us one HTTPS address. We send its signing secret once; changing the address gives a new secret.
+
+| `type` | When |
+|---|---|
+| `job.on_hold` | Held for the artist's ID check: `job.hold.verify_url` is the link to send them |
+| `job.awaiting_lyrics` | The lyrics are ready to check (only with `review_lyrics: true`) |
+| `job.delivered` | The files are ready |
+| `job.failed` | We could not make the song |
+| `job.refused` | The recording cannot be used |
+| `job.edited` | A delivered song's lines changed. `job` has the new files |
+
+```json
+{
+  "event_id": "evt_3f9c2a71b0d44e2c9a51e8d07c6b2f10",
+  "object": "event",
+  "type": "job.delivered",
+  "created_at": "2026-12-18T09:00:00Z",
+  "job": { "id": "8e63b47f-...", "object": "job", "status": "delivered", "files": [] }
+}
+```
+
+`job` is the job as `GET /jobs/{id}` shows it when we send. A `job.edited` event also carries `edit`, or `null` when our own check replaced a line.
+
+| Header | Holds |
+|---|---|
+| `Lyrical-Signature` | `t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>" with your secret>` |
+| `Lyrical-Event-Id` | The `event_id` |
+| `User-Agent` | `lyrical-webhooks/1` |
+
+## Check the signature
+
+On the raw body, before you parse it.
+
+<CodeGroup>
+```javascript Node
+import { createHmac, timingSafeEqual } from 'node:crypto'
+
+function verifyLyricalSignature(rawBody, header, secret, toleranceSeconds = 300) {
+  const parts = Object.fromEntries(header.split(',').map((p) => p.split('=', 2)))
+  const t = Number(parts.t)
+  if (!Number.isInteger(t) || !parts.v1) return false
+  if (Math.abs(Date.now() / 1000 - t) > toleranceSeconds) return false
+  const expected = createHmac('sha256', secret).update(`${t}.${rawBody}`).digest('hex')
+  const given = Buffer.from(parts.v1, 'hex')
+  return given.length === expected.length / 2 && timingSafeEqual(given, Buffer.from(expected, 'hex'))
+}
+```
+
+```python Python
+import hashlib, hmac, time
+
+def verify_lyrical_signature(raw_body: bytes, header: str, secret: str, tolerance_seconds: int = 300) -> bool:
+    parts = dict(p.split("=", 1) for p in header.split(",") if "=" in p)
+    try:
+        t = int(parts["t"])
+        given = parts["v1"]
+    except (KeyError, ValueError):
+        return False
+    if abs(time.time() - t) > tolerance_seconds:
+        return False
+    expected = hmac.new(secret.encode(), f"{t}.".encode() + raw_body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, given)
+```
+</CodeGroup>
+
+## Answer quickly
+
+Reply with any `2xx` within 10 seconds, then do the work. Anything else, a timeout or a redirect counts as a miss, and we try again after 1, 5, 15 and 30 minutes, then 1, 2 and 4 hours, and every 4 hours after that, for 24 hours. Each send is signed afresh.
+
+- The same event can arrive twice. Keep the `event_id`s you handled and skip repeats.
+- Events can arrive out of order. Go by `job.status`, or read the job.
+- If your address was down for more than 24 hours, read your open jobs to catch up.

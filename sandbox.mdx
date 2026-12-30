@@ -1,0 +1,35 @@
+---
+title: "The sandbox"
+description: "Test keys run the same API with sample files. Nothing is sung and nothing is billed."
+---
+
+| | Sandbox (test key) | Live (live key) |
+|---|---|---|
+| Upload | A real upload: send any recording | The recording you want sung |
+| Lyrics | The same four sample lines for every song | The words we hear |
+| Time | About 20 seconds to the lyrics, then about a minute to delivery | About 15 minutes a song |
+| Files | Samples: a 3-second tone and your confirmed lyrics | The real song |
+| Webhooks | Sent to your address, signed | The same |
+| Line changes | About 20 seconds a line; nothing is sung | A few minutes a line |
+| Billing | None | Per delivered song and per line kept |
+
+- Each job says which it is: `"sandbox": true` or `false`, in webhooks too.
+- A test key sees only sandbox jobs and a live key only live ones (`404` for the other kind).
+- In the sandbox the lyrics are not translated: `target` repeats each line.
+
+## Test the endings
+
+Give the song one of these titles (any case):
+
+| `title` | The job ends |
+|---|---|
+| `sandbox fail` | `failed`, with `error.code` `failed` |
+| `sandbox refuse` | `refused`, with `error.code` `refused` |
+| `sandbox id check` | `on_hold`, `hold.reason` `id_check`. The link's button clears it at once, with no ID check |
+
+For a changed line, send one of these as its `text`:
+
+| `text` | The line ends |
+|---|---|
+| `sandbox misfit` | `not_kept`, with `reason` `unclear` (`kept` with `"keep": "always"`) |
+| `sandbox fail` | `failed` |

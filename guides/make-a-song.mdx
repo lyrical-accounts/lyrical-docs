@@ -1,0 +1,54 @@
+---
+title: "Make a song"
+description: "One request per target language."
+---
+
+```bash
+curl -X POST https://lyricalglobal.com/api/v1/jobs \
+  -H "Authorization: Bearer $LYRICAL_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: order-1001-es" \
+  -d '{
+    "upload_id": "8e63b47f-1567-446e-85bd-43fb794c4605",
+    "title": "Better Today",
+    "artist": "Elle",
+    "target_language": "es",
+    "external_ref": "order-1001"
+  }'
+```
+
+| Field | Required | Rule |
+|---|---|---|
+| `upload_id` | Yes | From the [upload](/guides/upload) |
+| `title` | Yes | 1 to 200 characters. Also names the files you download |
+| `artist` | Yes | The singer, 1 to 200 characters |
+| `target_language` | Yes | A code from `GET /languages`, for example `es` |
+| `source_language` | No | The original's language. Leave it out and we hear it from the recording |
+| `review_lyrics` | No | `true` to [check the lyrics](/guides/review-lyrics) before the song is made. Default `false`: we confirm them for you |
+| `external_ref` | No | Your own reference, up to 255 characters. Returned on the job and in webhooks |
+
+The answer is `202 Accepted` with the job:
+
+```json
+{
+  "id": "8e63b47f-1567-446e-85bd-43fb794c4605",
+  "object": "job",
+  "status": "queued",
+  "stage": null,
+  "title": "Better Today",
+  "artist": "Elle",
+  "source_language": null,
+  "target_language": "es",
+  "review_lyrics": false,
+  "external_ref": "order-1001",
+  "sandbox": false,
+  "created_at": "2026-12-18T03:31:01.040303+00:00",
+  "delivered_at": null,
+  "error": null,
+  "files": null,
+  "version": null,
+  "hold": null
+}
+```
+
+<Note>Send an `Idempotency-Key` so a retry never makes a second song. See [Keys and requests](/authentication).</Note>

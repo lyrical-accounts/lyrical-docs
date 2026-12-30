@@ -1,0 +1,29 @@
+---
+title: "Usage"
+description: "Your songs and what they come to, for a month."
+---
+
+```bash
+curl "https://lyricalglobal.com/api/v1/usage?month=2026-12" -H "Authorization: Bearer $LYRICAL_KEY"
+```
+
+```json
+{
+  "object": "usage",
+  "month": "2026-12",
+  "sandbox": false,
+  "songs": 42,
+  "delivered": 40,
+  "not_made": 1,
+  "in_progress": 1,
+  "edits": 6,
+  "lines_edited": 9,
+  "amount_due": { "cents": 61800, "currency": "usd" }
+}
+```
+
+- Months are UTC. Leave out `month` for this one.
+- A delivered song counts in the month it was delivered; any other in the month it was sent.
+- `edits` is the line changes that ended in the month, and `lines_edited` the lines they kept.
+- `amount_due` is delivered songs and kept lines at the prices in your agreement, `null` until both are agreed, and always `null` in the sandbox.
+- A live key reads your live songs; a test key reads the sandbox.

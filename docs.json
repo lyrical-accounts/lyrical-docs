@@ -10,7 +10,7 @@
   "fonts": { "heading": { "family": "Fraunces" }, "body": { "family": "Archivo" } },
   "navbar": {
     "links": [{ "label": "lyricalglobal.com", "href": "https://lyricalglobal.com" }],
-    "primary": { "type": "button", "label": "Request access", "href": "https://lyricalglobal.com/platforms#access" }
+    "primary": { "type": "button", "label": "Request access", "href": "https://lyricalglobal.com/enterprise#access" }
   },
   "api": { "playground": { "display": "simple" }, "examples": { "languages": ["curl", "python", "javascript"] } },
   "navigation": {
